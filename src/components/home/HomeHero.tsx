@@ -12,7 +12,7 @@ interface Props {
   onSettings: () => void
 }
 
-// ホームの主役。盤（ターンテーブル）を大きく置き、「淹れる」を主CTAにする。
+// ホームの主役。盤（ターンテーブル）を大きく置き、「飲んだ感想を残す」を主CTAにする（淹れる・カフェは副）。
 // 盤は**回さない**（回るのは抽出中だけ。演出を安売りしない）し、タップもさせない
 // ＝操作は下のボタンに一本化して「押せそうで押せない」迷いを作らない。
 export default function HomeHero({ greeting, hasRecords, onBrew, onCafe, onTaste, onSettings }: Props) {
@@ -37,44 +37,46 @@ export default function HomeHero({ greeting, hasRecords, onBrew, onCafe, onTaste
         caption={hasRecords ? '針を落として、今日の一杯を' : 'まずは一杯、記録してみましょう'}
       />
 
-      {/* 主CTA＝淹れる。カフェは副ボタンとして幅を落とす */}
-      <div className="grid grid-cols-5 gap-3">
+      {/* 主CTA＝飲んだ感想を残す（2026-12 ホームの整理）。気軽に飲む人がいちばん多く押す入口なので最上位に。
+          淹れ方を詰める「淹れる」と「カフェ」は副ボタンとして並べる */}
+      <button
+        type="button"
+        onClick={onTaste}
+        className="w-full bg-[#993C1D] text-[#F7EFE6] rounded-2xl py-4 flex flex-col items-center justify-center gap-1 active:opacity-80"
+      >
+        <span className="flex items-center gap-2">
+          <CupIcon size={18} />
+          <span className="text-base font-semibold">
+            {hasRecords ? '飲んだ感想を残す' : '最初の一杯の感想を残す'}
+          </span>
+        </span>
+        <span className="text-[11px] text-[#F7EFE6]/75">星と味だけ、すぐに</span>
+      </button>
+
+      <div className="grid grid-cols-2 gap-3">
         <button
           type="button"
           onClick={onBrew}
-          className="col-span-3 bg-[#993C1D] text-[#F7EFE6] rounded-2xl py-4 flex flex-col items-center justify-center gap-1 active:opacity-80"
+          className="bg-[#4a3828] text-[#F7EFE6] rounded-2xl py-3 min-h-11 flex flex-col items-center justify-center gap-0.5 active:opacity-80"
         >
-          <span className="flex items-center gap-2">
-            <PlayIcon size={18} />
-            <span className="text-base font-semibold">
-              {hasRecords ? '淹れる' : '最初の一杯を記録する'}
-            </span>
+          <span className="flex items-center gap-1.5">
+            <PlayIcon size={15} />
+            <span className="text-sm font-semibold">淹れる</span>
           </span>
-          {hasRecords && <span className="text-[11px] text-[#F7EFE6]/70">ブルームタイマーで記録</span>}
+          <span className="text-[11px] text-[#F7EFE6]/75">淹れ方まで記録</span>
         </button>
         <button
           type="button"
           onClick={onCafe}
-          className="col-span-2 bg-[#4a3828] text-[#F7EFE6] rounded-2xl py-4 flex flex-col items-center justify-center gap-1 active:opacity-80"
+          className="bg-[#4a3828] text-[#F7EFE6] rounded-2xl py-3 min-h-11 flex flex-col items-center justify-center gap-0.5 active:opacity-80"
         >
-          <CafeIcon size={20} />
-          <span className="text-sm font-semibold">カフェ</span>
-          <span className="text-[11px] text-[#F7EFE6]/70">お店の一杯</span>
+          <span className="flex items-center gap-1.5">
+            <CafeIcon size={16} />
+            <span className="text-sm font-semibold">カフェ</span>
+          </span>
+          <span className="text-[11px] text-[#F7EFE6]/75">お店の一杯</span>
         </button>
       </div>
-
-      {/* 飲んだ感想だけを残す。淹れ方を記録しない人の入口（ホームの整理＝段階1-3で主ボタンに昇格する） */}
-      <button
-        type="button"
-        onClick={onTaste}
-        className="w-full min-h-11 rounded-2xl border border-[#CE9C68]/50 bg-[#2E2018] px-4 py-3 flex items-center justify-between gap-3 active:opacity-80"
-      >
-        <span className="flex items-center gap-2 text-sm font-semibold text-[#F7EFE6]">
-          <CupIcon size={16} className="text-[#CE9C68]" />
-          飲んだ感想を残す
-        </span>
-        <span className="text-[11px] text-[#A8916F]">星と味だけ</span>
-      </button>
     </div>
   )
 }

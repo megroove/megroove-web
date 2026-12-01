@@ -11,6 +11,7 @@ import { DATA_RESTORED_EVENT } from '../components/Toast'
 import { CupIcon, CafeIcon, ListIcon, GridIcon, SearchIcon } from '../components/icons'
 import Jacket from '../components/library/Jacket'
 import MonthAlbum from '../components/library/MonthAlbum'
+import OnThisDayCard from '../components/library/OnThisDayCard'
 import { jacketColor } from '../components/library/jacketColor'
 import { calcMonthAlbums } from '../components/library/monthAlbumStats'
 import type { MonthAlbumSource } from '../components/library/monthAlbumStats'
@@ -553,6 +554,9 @@ export default function LibraryPage() {
           ))}
         </div>
       </div>
+
+      {/* あの日の一杯（1年前の同日±3日に記録があるときだけ。ホームから移した） */}
+      <OnThisDayCard />
 
       {/* タブバー */}
       <div className="flex border-b border-[#2e2018] mb-1">

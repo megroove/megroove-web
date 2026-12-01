@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useCallback, useMemo } from 'react'
+import { useState, useEffect, useRef, useCallback } from 'react'
 import { useNavigate } from 'react-router-dom'
 import RecordDisk from '../components/brew/RecordDisk'
 import StarRating from '../components/brew/StarRating'
@@ -8,32 +8,26 @@ import SaveAnimation from '../components/brew/SaveAnimation'
 import QuickBrewSheet from '../components/brew/QuickBrewSheet'
 import TastingSheet from '../components/home/TastingSheet'
 import { toTastingBrew, type TastingInput } from '../components/home/tastingRecord'
-import EmptyState from '../components/EmptyState'
 import HomeHero from '../components/home/HomeHero'
-import TodayStats from '../components/home/TodayStats'
 import RecentJackets from '../components/home/RecentJackets'
 import type { RecentJacketItem } from '../components/home/RecentJackets'
 import { jacketColor } from '../components/library/jacketColor'
-import { calcPassport } from '../components/passport/passportStats'
 import type { QuickPreset, QuickSaveInput } from '../components/brew/QuickBrewSheet'
 import { buildQuickPresets } from '../components/brew/quickPresets'
 import { useToast } from '../components/Toast'
-import { getAllBrews, getAllBeans, getAllCafeVisits, getAllEquipment, getAllCaffeineIntakes, getAllRecipes, putBrew, putCafeVisit, deleteBrew, getBrewCount, getSleepLog, putSleepLog, putBean } from '../db'
-import type { Brew, Bean, CafeVisit, Equipment, CuppingScores, RoastLevel } from '../db'
+import { getAllBrews, getAllBeans, getAllCafeVisits, getAllCaffeineIntakes, getAllRecipes, putBrew, deleteBrew, getBrewCount, getSleepLog, putSleepLog, putBean } from '../db'
+import type { Brew, Bean, CafeVisit, CuppingScores, RoastLevel } from '../db'
 import {
-  formatBrewDateShort, ROAST_LEVEL_LABELS, CAFE_DRINK_TYPE_LABELS, CAFE_DRINK_SIZE_LABELS,
-  EQUIPMENT_TYPE_LABELS, daysSinceRoast, getBrewEquipmentIds,
+  formatBrewDateShort, getBrewEquipmentIds,
   getBackupReminder, snoozeBackupReminder, countUnbackedRecords,
   hasSeenBackupIntro, markBackupIntroSeen, loadLastExportAt, exportBackup,
-  calcResidualCaffeine, calcStreakDays, isSameLocalDay, calcCuppingAverage, calcFrequentFlavors,
-  newId, nowISO, estimateCaffeine, estimateCafeCaffeine, calcRatio, loadSettings, localDateKey,
-  predictBedtimeResidual, DRIP_BAG_DOSE_G,
+  calcCuppingAverage, calcFrequentFlavors,
+  newId, nowISO, estimateCaffeine, calcRatio, loadSettings, localDateKey,
+  DRIP_BAG_DOSE_G,
   withSaveTimeout, saveErrorMessage, crossedEmpty,
-  lastConditionBrew, countsForTaste, brewDisplayName, isTastingOnly, currentBagId,
+  lastConditionBrew, brewDisplayName, isTastingOnly, currentBagId,
 } from '../db'
-import {
-  CupIcon, CafeIcon, TrophyIcon, CameraIcon, DownloadIcon, MoonIcon,
-} from '../components/icons'
+import { DownloadIcon, MoonIcon } from '../components/icons'
 
 // ─── 型定義 ──────────────────────────────────────────────────────────────────
 
@@ -41,169 +35,13 @@ type RecentItem =
   | { kind: 'brew'; brew: Brew; bean?: Bean }
   | { kind: 'cafe'; visit: CafeVisit }
 
-type FeaturedItem =
-  | { type: 'equipment'; id: string }
-  | { type: 'photo'; dataUrl: string; caption: string }
-
-// ─── ランキング計算 ───────────────────────────────────────────────────────────
-
-function calcBestDrink(
-  brews: Brew[],
-  beanMap: Map<string, Bean>,
-  visits: CafeVisit[],
-): { name: string; rating: number; count: number } | null {
-  const monthStart = new Date()
-  monthStart.setDate(1)
-  monthStart.setHours(0, 0, 0, 0)
-
-  const entries: { name: string; rating: number }[] = []
-
-  for (const b of brews) {
-    // 不明（何を飲んだか分からない感想）はベストに入れない
-    if (!b.rating || !countsForTaste(b) || new Date(b.brewedAt) < monthStart) continue
-    const name = brewDisplayName(b, b.beanId ? beanMap.get(b.beanId) : undefined)
-    entries.push({ name, rating: b.rating })
-  }
-
-  for (const v of visits) {
-    if (!v.rating || new Date(v.visitedAt) < monthStart) continue
-    const name = v.drinkName
-      ?? (v.drinkType ? CAFE_DRINK_TYPE_LABELS[v.drinkType] : v.cafeName)
-    entries.push({ name, rating: v.rating })
-  }
-
-  if (entries.length === 0) return null
-
-  const maxRating = Math.max(...entries.map(e => e.rating))
-  const counts = new Map<string, number>()
-  for (const e of entries.filter(e => e.rating === maxRating)) {
-    counts.set(e.name, (counts.get(e.name) ?? 0) + 1)
-  }
-
-  let bestName = ''
-  let bestCount = 0
-  for (const [name, count] of counts) {
-    if (count > bestCount) { bestName = name; bestCount = count }
-  }
-
-  return bestName ? { name: bestName, rating: maxRating, count: bestCount } : null
-}
-
-function calcTopCafe(
-  visits: CafeVisit[],
-): { name: string; count: number } | null {
-  const monthStart = new Date()
-  monthStart.setDate(1)
-  monthStart.setHours(0, 0, 0, 0)
-
-  const counts = new Map<string, number>()
-  for (const v of visits) {
-    if (new Date(v.visitedAt) < monthStart) continue
-    counts.set(v.cafeName, (counts.get(v.cafeName) ?? 0) + 1)
-  }
-
-  let topName = ''
-  let topCount = 0
-  for (const [name, count] of counts) {
-    if (count > topCount) { topName = name; topCount = count }
-  }
-
-  return topName ? { name: topName, count: topCount } : null
-}
-
-// ─── あの日の一杯（1年前の同日±3日） ─────────────────────────────────────────
-
-type OnThisDayItem = { item: RecentItem; label: string }
-
-function findOnThisDay(
-  brews: Brew[],
-  beanMap: Map<string, Bean>,
-  visits: CafeVisit[],
-  now: Date,
-): OnThisDayItem | null {
-  // 当日を最優先に、近い順で±3日まで探す
-  for (const offset of [0, -1, 1, -2, 2, -3, 3]) {
-    const target = new Date(now)
-    target.setFullYear(target.getFullYear() - 1)
-    target.setDate(target.getDate() + offset)
-
-    const candidates: RecentItem[] = [
-      ...brews
-        .filter(b => isSameLocalDay(b.brewedAt, target))
-        .map(b => ({
-          kind: 'brew' as const,
-          brew: b,
-          bean: b.beanId ? beanMap.get(b.beanId) : undefined,
-        })),
-      ...visits
-        .filter(v => isSameLocalDay(v.visitedAt, target))
-        .map(v => ({ kind: 'cafe' as const, visit: v })),
-    ]
-    if (candidates.length === 0) continue
-
-    // 同日に複数あればランキングと同じ3段ソート（星 → cuppingAverage → 日時）でベストを選ぶ
-    candidates.sort((a, b) => {
-      const ra = a.kind === 'brew' ? a.brew : a.visit
-      const rb = b.kind === 'brew' ? b.brew : b.visit
-      const da = a.kind === 'brew' ? a.brew.brewedAt : a.visit.visitedAt
-      const db = b.kind === 'brew' ? b.brew.brewedAt : b.visit.visitedAt
-      return (rb.rating ?? 0) - (ra.rating ?? 0)
-        || (rb.cuppingAverage ?? 0) - (ra.cuppingAverage ?? 0)
-        || db.localeCompare(da)
-    })
-    return {
-      item: candidates[0],
-      label: offset === 0 ? '1年前の今日' : '1年前のいまごろ',
-    }
-  }
-  return null
-}
-
-// ─── 画像リサイズ ─────────────────────────────────────────────────────────────
-
-async function resizeImage(file: File, maxPx = 480): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const img = new Image()
-    const url = URL.createObjectURL(file)
-    img.onload = () => {
-      const scale = Math.min(1, maxPx / Math.max(img.width, img.height))
-      const canvas = document.createElement('canvas')
-      canvas.width = Math.round(img.width * scale)
-      canvas.height = Math.round(img.height * scale)
-      canvas.getContext('2d')!.drawImage(img, 0, 0, canvas.width, canvas.height)
-      URL.revokeObjectURL(url)
-      resolve(canvas.toDataURL('image/jpeg', 0.75))
-    }
-    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('読み込み失敗')) }
-    img.src = url
-  })
-}
-
 // ─── localStorage ────────────────────────────────────────────────────────────
+// 推し豆・お気に入り（megroove-featured-*）は 2026-12 のホームの整理でホームから外した。
+// 値は消さずに残してある（戻す可能性があるため。読み書きのコードは git の履歴にある）
 
-const FEATURED_BEAN_KEY = 'megroove-featured-bean-id'
-const FEATURED_ITEM_KEY = 'megroove-featured-item'
 const SLEEP_PROMPT_KEY = 'megroove-sleep-prompt-date' // 朝ポップアップを当日出したか
 const SLEEP_SNOOZE_KEY = 'megroove-sleep-snooze-date' // ポップアップで「あとで」を選んだ日（その日はカードを残す）
 const SLEEP_CHOICES = [{ v: 3, l: 'よく眠れた' }, { v: 2, l: 'ふつう' }, { v: 1, l: 'あまり' }]
-
-function loadFeaturedBeanId(): string | null {
-  return localStorage.getItem(FEATURED_BEAN_KEY)
-}
-function saveFeaturedBeanIdToLS(id: string | null) {
-  if (id) localStorage.setItem(FEATURED_BEAN_KEY, id)
-  else localStorage.removeItem(FEATURED_BEAN_KEY)
-}
-function loadFeaturedItem(): FeaturedItem | null {
-  try {
-    const raw = localStorage.getItem(FEATURED_ITEM_KEY)
-    return raw ? JSON.parse(raw) : null
-  } catch { return null }
-}
-function saveFeaturedItemToLS(item: FeaturedItem | null) {
-  if (item) localStorage.setItem(FEATURED_ITEM_KEY, JSON.stringify(item))
-  else localStorage.removeItem(FEATURED_ITEM_KEY)
-}
 
 // ─── 挨拶 ────────────────────────────────────────────────────────────────────
 
@@ -213,17 +51,6 @@ function greetingByHour(hour: number): string {
   return 'こんばんは。今日の一杯を振り返ろう'
 }
 
-// ─── サブコンポーネント ───────────────────────────────────────────────────────
-
-function StarDisplay({ rating }: { rating?: number }) {
-  if (!rating) return null
-  return (
-    <span className="text-[#CE9C68] text-xs tracking-tight">
-      {'★'.repeat(rating)}{'☆'.repeat(5 - rating)}
-    </span>
-  )
-}
-
 // ─── ページ本体 ───────────────────────────────────────────────────────────────
 
 export default function HomePage() {
@@ -231,19 +58,11 @@ export default function HomePage() {
 
   const [recent, setRecent] = useState<RecentItem[]>([])
   const [beans, setBeans] = useState<Bean[]>([])
-  const [equipment, setEquipment] = useState<Equipment[]>([])
-  const [bestDrink, setBestDrink] = useState<{ name: string; rating: number; count: number } | null>(null)
-  const [topCafe, setTopCafe] = useState<{ name: string; count: number } | null>(null)
   const [dbError, setDbError] = useState(false)
-  const [loading, setLoading] = useState(true)
   const [hasRecords, setHasRecords] = useState(true) // 初期は true（新規CTAの一瞬のちらつき防止）。読込後に確定
   const [backupReminder, setBackupReminder] = useState<string | null>(null)
   const [showBackupIntro, setShowBackupIntro] = useState(false)
   const [quickExporting, setQuickExporting] = useState(false)
-  const [todayStats, setTodayStats] = useState<{ cups: number; residualMg: number; streak: number } | null>(null)
-  // 産地パスポートの進捗。ホームには1行だけ出す（「あと少し」が目に入ることが狙い）
-  const [passportProgress, setPassportProgress] = useState<{ visited: number; total: number } | null>(null)
-  const [onThisDay, setOnThisDay] = useState<OnThisDayItem | null>(null)
 
   // 「前回と同じ一杯」クイック記録
   const showToast = useToast()
@@ -282,39 +101,10 @@ export default function HomePage() {
   const [showSleepModal, setShowSleepModal] = useState(false)
   const [showSleepCard, setShowSleepCard] = useState(false)
 
-  // 「また、あのカフェの一杯」クイック記録（カフェ版）
-  const [lastVisit, setLastVisit] = useState<CafeVisit | null>(null)
-  const [showCafeQuickSheet, setShowCafeQuickSheet] = useState(false)
-  const [cafeQuickRating, setCafeQuickRating] = useState(0)
-  const [cafeQuickSaving, setCafeQuickSaving] = useState(false)
-
-  // Featured 選択（localStorage から復元）
-  const [featuredBeanId, setFeaturedBeanId] = useState<string | null>(loadFeaturedBeanId)
-  const [featuredItem, setFeaturedItem] = useState<FeaturedItem | null>(loadFeaturedItem)
-
-  // モーダル状態
-  const [showBeanPicker, setShowBeanPicker] = useState(false)
-  const [showItemPicker, setShowItemPicker] = useState(false)
-  const [itemPickerTab, setItemPickerTab] = useState<'equipment' | 'photo'>('equipment')
-  const [photoPreview, setPhotoPreview] = useState<string | null>(null)
-  const [photoCaption, setPhotoCaption] = useState('')
-  const photoInputRef = useRef<HTMLInputElement>(null)
-
-  const updateFeaturedBeanId = (id: string | null) => {
-    saveFeaturedBeanIdToLS(id)
-    setFeaturedBeanId(id)
-  }
-
-  const updateFeaturedItem = (item: FeaturedItem | null) => {
-    saveFeaturedItemToLS(item)
-    setFeaturedItem(item)
-  }
-
   const loadHome = useCallback(() => {
-    Promise.all([getAllBrews(), getAllBeans(), getAllCafeVisits(), getAllEquipment(), getAllCaffeineIntakes(), getAllRecipes()]).then(
-      ([brews, beansList, visits, eqs, otherIntakes, recipesList]) => {
+    Promise.all([getAllBrews(), getAllBeans(), getAllCafeVisits(), getAllCaffeineIntakes(), getAllRecipes()]).then(
+      ([brews, beansList, visits, otherIntakes, recipesList]) => {
         setBeans(beansList)
-        setEquipment(eqs)
 
         const beanMap = new Map(beansList.map(b => [b.id, b]))
 
@@ -328,19 +118,8 @@ export default function HomePage() {
         const lastWithBean = [...brews].reverse().find(b => b.beanId)
         setTastingDefaultBeanId(currentBagId(lastWithBean?.beanId, beansList))
 
-        // 産地パスポートの進捗（出会った国がゼロのうちは出さない）
-        const passport = calcPassport(brews, beansList, visits)
-        setPassportProgress(
-          passport.visitedCount > 0
-            ? { visited: passport.visitedCount, total: passport.totalCountries }
-            : null,
-        )
-
         // クイック記録のプリセット（前回と同じ ＋ よく使うレシピ上位2）
         setQuickPresets(buildQuickPresets(brews, recipesList, beansList))
-
-        // カフェ版クイック記録用の前回来店（ブリュー版と同じ「最後の1件」）
-        setLastVisit(visits.at(-1) ?? null)
 
         // 評価待ち（未評価）のブリュー。新しい順。針を落とすと集計へ自動反映（未評価は元々除外済み）
         setPendingBrews(
@@ -368,13 +147,6 @@ export default function HomePage() {
         })
         setRecent(merged.slice(0, 5))
 
-        // ランキング計算
-        setBestDrink(calcBestDrink(brews, beanMap, visits))
-        setTopCafe(calcTopCafe(visits))
-
-        // あの日の一杯
-        setOnThisDay(findOnThisDay(brews, beanMap, visits, new Date()))
-
         // バックアップリマインダー（記録10件以上・未エクスポート or 30日超過 or 未バックアップ20件以上）
         const totalCount = brews.length + visits.length
         const unbacked = countUnbackedRecords([...brews, ...visits])
@@ -388,7 +160,7 @@ export default function HomePage() {
           !loadLastExportAt() && !hasSeenBackupIntro()
         )
 
-        // 今日のサマリ（杯数・カフェイン残留量・連続記録日数）
+        // 直近24時間のカフェイン（いつもの一杯の就寝時予測に使う）。今日の数値そのものは分析へ移した
         const now = new Date()
         const cutoff = now.getTime() - 24 * 60 * 60 * 1000
         const intakes = [
@@ -404,20 +176,9 @@ export default function HomePage() {
             .map(o => ({ caffeineAmount: o.caffeineAmount, brewedAt: o.consumedAt })),
         ]
         setRecentIntakes(intakes)
-        setTodayStats({
-          cups:
-            brews.filter(b => isSameLocalDay(b.brewedAt, now)).length +
-            visits.filter(v => isSameLocalDay(v.visitedAt, now)).length,
-          residualMg: Math.round(calcResidualCaffeine(intakes, now)),
-          streak: calcStreakDays([
-            ...brews.map(b => b.brewedAt),
-            ...visits.map(v => v.visitedAt),
-          ]),
-        })
         setHasRecords(brews.length > 0 || visits.length > 0)
-        setLoading(false)
       },
-    ).catch(() => { setDbError(true); setLoading(false) })
+    ).catch(() => { setDbError(true) })
   }, [])
 
   useEffect(() => { loadHome() }, [loadHome])
@@ -623,80 +384,6 @@ export default function HomePage() {
     loadHome()
   }, [loadHome])
 
-  // カフェ版クイック保存: 「過去の記録から始める」（fillFromVisit）と同じ範囲をコピーする
-  // （評価・カッピング・メモ・シーン・写真はこの一杯固有のためコピーしない）
-  const handleCafeQuickSave = async () => {
-    if (!lastVisit || cafeQuickSaving) return
-    setCafeQuickSaving(true)
-    try {
-      const v = lastVisit
-      await withSaveTimeout(putCafeVisit({
-        id: newId(),
-        createdAt: nowISO(),
-        visitedAt: nowISO(),
-        cafeName: v.cafeName,
-        drinkName: v.drinkName,
-        drinkType: v.drinkType,
-        size: v.size,
-        beanOrigin: v.beanOrigin,
-        rating: cafeQuickRating || undefined,
-        flavors: v.flavors,
-        decaf: v.decaf,
-        drinkStyle: v.drinkStyle,
-        cupping: {},
-        caffeineAmount: estimateCafeCaffeine(v.drinkType, v.size, v.decaf),
-        price: v.price,
-      }))
-      setCafeQuickSaving(false)
-      setShowCafeQuickSheet(false)
-      showToast('カフェの一杯を記録しました', { type: 'success' })
-      loadHome()
-    } catch (e) {
-      console.error('[megroove] カフェのクイック記録に失敗しました:', e)
-      setCafeQuickSaving(false)
-      showToast(saveErrorMessage(e), { type: 'error' })
-    }
-  }
-
-  // カフェ版の就寝時予測（ドリンク種別×サイズの推定カフェインで計算）。
-  // ブリューのクイック記録側はシート内で同じ関数を使う（計算を重複させない）
-  const cafeQuickPrediction = useMemo(() => {
-    if (!showCafeQuickSheet || !lastVisit) return null
-    const mg0 = estimateCafeCaffeine(lastVisit.drinkType, lastVisit.size, lastVisit.decaf)
-    return predictBedtimeResidual(recentIntakes, mg0 ?? null, loadSettings())
-  }, [showCafeQuickSheet, lastVisit, recentIntakes])
-
-  const featuredBean = beans.find(b => b.id === featuredBeanId)
-  const featuredEquipment =
-    featuredItem?.type === 'equipment' ? equipment.find(e => e.id === featuredItem.id) : null
-
-  const handlePhotoFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0]
-    if (!file) return
-    e.target.value = ''
-    try {
-      const dataUrl = await resizeImage(file)
-      setPhotoPreview(dataUrl)
-    } catch { /* ignore */ }
-  }
-
-  const handleSavePhoto = () => {
-    if (!photoPreview) return
-    updateFeaturedItem({ type: 'photo', dataUrl: photoPreview, caption: photoCaption.trim() })
-    setShowItemPicker(false)
-    setPhotoPreview(null)
-    setPhotoCaption('')
-  }
-
-  const openItemPicker = () => {
-    setItemPickerTab('equipment')
-    setPhotoPreview(null)
-    setPhotoCaption(featuredItem?.type === 'photo' ? featuredItem.caption : '')
-    setShowItemPicker(true)
-  }
-
-  const hasRanking = bestDrink !== null || topCafe !== null
-
   // 年末年始（12〜1月）だけ「1年を振り返る」導線を出す。ふだんは分析タブから入る
   const showYearBanner = (() => {
     const m = new Date().getMonth() // 0=1月
@@ -763,48 +450,25 @@ export default function HomePage() {
         </button>
       )}
 
-      {/* 「また、あのカフェの一杯」と「針を落とす一杯」は条件付きの補助動線。
-          縦に積むと主動線（いつもの一杯）が押し下がるので、1行に並べて高さを半分にする */}
-      {(lastVisit || latestPending) && (
-        <div className="grid grid-cols-2 gap-2">
-          {lastVisit && (
-            <button
-              type="button"
-              onClick={() => { setCafeQuickRating(0); setShowCafeQuickSheet(true) }}
-              className={`${latestPending ? '' : 'col-span-2'} min-h-11 bg-[#2E2018] rounded-xl px-3 py-2 flex flex-col items-start justify-center gap-0.5 active:opacity-80`}
-            >
-              <span className="text-xs text-[#CE9C68] font-medium">また、あのカフェの一杯</span>
-              <span className="text-[11px] text-[#A8916F] truncate max-w-full">
-                {lastVisit.cafeName}
-                {lastVisit.drinkName
-                  ? ` · ${lastVisit.drinkName}`
-                  : lastVisit.drinkType
-                    ? ` · ${CAFE_DRINK_TYPE_LABELS[lastVisit.drinkType]}`
-                    : ''}
-              </span>
-            </button>
-          )}
-
-          {latestPending && (
-            <button
-              type="button"
-              onClick={() => {
-                // 既存値（条件のみ保存なら空）を引き継いで開く。フォールドは既定で閉じる
-                setRateValue(0)
-                setShowRateDetail(false)
-                setRateFlavors(latestPending.brew.flavors ?? [])
-                setRateCupping(latestPending.brew.cupping ?? {})
-                setShowRateSheet(true)
-              }}
-              className={`${lastVisit ? '' : 'col-span-2'} min-h-11 bg-[#2E2018] rounded-xl px-3 py-2 flex flex-col items-start justify-center gap-0.5 active:opacity-80`}
-            >
-              <span className="text-xs text-[#CE9C68] font-medium">針を落とす一杯</span>
-              <span className="text-[11px] text-[#A8916F] truncate max-w-full">
-                {latestPending.bean?.name ?? 'ホームブリュー'} · {formatBrewDateShort(latestPending.brew.brewedAt)}
-              </span>
-            </button>
-          )}
-        </div>
+      {/* 針を落とす一杯（評価待ちがあるときだけ）。「また、あのカフェの一杯」はカフェ記録の「過去の記録から始める」に任せる */}
+      {latestPending && (
+        <button
+          type="button"
+          onClick={() => {
+            // 既存値（条件のみ保存なら空）を引き継いで開く。フォールドは既定で閉じる
+            setRateValue(0)
+            setShowRateDetail(false)
+            setRateFlavors(latestPending.brew.flavors ?? [])
+            setRateCupping(latestPending.brew.cupping ?? {})
+            setShowRateSheet(true)
+          }}
+          className="w-full min-h-11 bg-[#2E2018] rounded-xl px-4 py-2.5 flex items-center justify-between gap-3 active:opacity-80"
+        >
+          <span className="text-sm text-[#CE9C68] font-medium shrink-0">針を落とす一杯</span>
+          <span className="text-xs text-[#A8916F] truncate">
+            {brewDisplayName(latestPending.brew, latestPending.bean)} · {formatBrewDateShort(latestPending.brew.brewedAt)}
+          </span>
+        </button>
       )}
 
       {/* 睡眠の朝カード（ポップアップで「あとで」を選んだ日の受け皿。その日ホームに残る・静かな見せ方） */}
@@ -858,18 +522,6 @@ export default function HomePage() {
         </div>
       )}
 
-      {/* 今日のサマリ（3枚のカードではなく1枚に3分割して余白を詰める） */}
-      {loading ? (
-        <div className="skeleton h-[72px]" />
-      ) : todayStats && (
-        <TodayStats
-          cups={todayStats.cups}
-          residualMg={todayStats.residualMg}
-          streak={todayStats.streak}
-          onCaffeine={() => navigate('/caffeine')}
-        />
-      )}
-
       {/* 1年の振り返り（年末年始だけ・静かに） */}
       {showYearBanner && (
         <button
@@ -888,28 +540,6 @@ export default function HomePage() {
       {/* 最近の一枚（ジャケットが増える楽しさを、棚を開く前に見せる） */}
       {hasRecords && (
         <RecentJackets items={recentJackets} onSeeAll={() => navigate('/library')} />
-      )}
-
-      {/* 産地パスポートの進捗（1行だけ。集めている実感を目に入れる） */}
-      {passportProgress && (
-        <button
-          type="button"
-          onClick={() => navigate('/passport')}
-          className="w-full min-h-11 bg-[#2E2018] rounded-xl px-4 py-2.5 flex items-center justify-between gap-3 active:opacity-80"
-        >
-          <span className="text-sm text-[#CE9C68] font-medium shrink-0">産地パスポート</span>
-          <span className="flex items-center gap-2 min-w-0">
-            <span className="w-20 h-1.5 rounded-full bg-[#1a0a05] overflow-hidden shrink-0">
-              <span
-                className="block h-full rounded-full bg-[#993C1D]"
-                style={{ width: `${(passportProgress.visited / passportProgress.total) * 100}%` }}
-              />
-            </span>
-            <span className="text-xs text-[#A8916F] tabular-nums shrink-0">
-              {passportProgress.visited} / {passportProgress.total}
-            </span>
-          </span>
-        </button>
       )}
 
       {/* バックアップリマインダー */}
@@ -972,197 +602,6 @@ export default function HomePage() {
         </div>
       )}
 
-      {/* あの日の一杯（1年前の同日±3日に記録があるときだけ表示） */}
-      {onThisDay && (() => {
-        const it = onThisDay.item
-        const record = it.kind === 'brew'
-          ? {
-              id: it.brew.id,
-              to: `/library/${it.brew.id}`,
-              name: brewDisplayName(it.brew, it.bean),
-              sub: it.bean ? ROAST_LEVEL_LABELS[it.bean.roastLevel] : null,
-              date: it.brew.brewedAt,
-              rating: it.brew.rating,
-              photo: it.brew.photoDataUrl,
-              Icon: CupIcon,
-            }
-          : {
-              id: it.visit.id,
-              to: `/cafe/${it.visit.id}`,
-              name: it.visit.cafeName,
-              sub: it.visit.drinkName
-                ?? (it.visit.drinkType ? CAFE_DRINK_TYPE_LABELS[it.visit.drinkType] : null),
-              date: it.visit.visitedAt,
-              rating: it.visit.rating,
-              photo: it.visit.photoDataUrl,
-              Icon: CafeIcon,
-            }
-        return (
-          <div className="flex flex-col gap-2">
-            <p className="text-xs text-[#CE9C68] uppercase tracking-wider">{onThisDay.label}</p>
-            <button
-              type="button"
-              onClick={() => navigate(record.to)}
-              className="w-full bg-[#2E2018] rounded-xl p-3 text-left active:opacity-80 flex items-center gap-3"
-            >
-              {record.photo ? (
-                <img src={record.photo} alt="" className="w-14 h-14 rounded-lg object-cover shrink-0" />
-              ) : (
-                <div className="w-14 h-14 rounded-lg bg-[#3e3020] flex items-center justify-center text-[#CE9C68] shrink-0">
-                  <record.Icon size={22} />
-                </div>
-              )}
-              <div className="flex-1 min-w-0">
-                <p className="text-[#F7EFE6] text-sm font-medium truncate">{record.name}</p>
-                <p className="text-xs text-[#6b5a4a] mt-0.5 flex items-center gap-1">
-                  <record.Icon size={12} className="shrink-0" />
-                  {record.sub ? `${record.sub} · ` : ''}
-                  {formatBrewDateShort(record.date)}
-                </p>
-              </div>
-              <StarDisplay rating={record.rating} />
-            </button>
-          </div>
-        )
-      })()}
-
-      {/* 今月のランキング */}
-      {hasRanking && (
-        <div className="flex flex-col gap-2">
-          <p className="text-xs text-[#CE9C68] uppercase tracking-wider">今月のランキング</p>
-          <div className="grid grid-cols-2 gap-3">
-            {bestDrink && (
-              <div className="bg-[#2E2018] rounded-xl p-3 flex flex-col">
-                <p className="text-[10px] text-[#CE9C68] mb-1.5 flex items-center gap-1">
-                  <TrophyIcon size={12} /> ベストドリンク
-                </p>
-                <p className="text-sm text-[#F7EFE6] font-semibold leading-snug line-clamp-2 flex-1">
-                  {bestDrink.name}
-                </p>
-                <div className="mt-2">
-                  <p className="text-xs text-[#CE9C68] tracking-tight">{'★'.repeat(bestDrink.rating)}</p>
-                  {bestDrink.count > 1 && (
-                    <p className="text-[10px] text-[#6b5a4a] mt-0.5">{bestDrink.count}回記録</p>
-                  )}
-                </div>
-              </div>
-            )}
-            {topCafe && (
-              <div className="bg-[#2E2018] rounded-xl p-3 flex flex-col">
-                <p className="text-[10px] text-[#CE9C68] mb-1.5 flex items-center gap-1">
-                  <CafeIcon size={12} /> よく行くカフェ
-                </p>
-                <p className="text-sm text-[#F7EFE6] font-semibold leading-snug line-clamp-2 flex-1">
-                  {topCafe.name}
-                </p>
-                <p className="text-[10px] text-[#6b5a4a] mt-2">今月{topCafe.count}回</p>
-              </div>
-            )}
-          </div>
-        </div>
-      )}
-
-      {/* 推しの豆（記録があるか、推しを設定済みのときだけ表示。初回は畳む） */}
-      {(hasRecords || featuredBean) && (
-      <div className="flex flex-col gap-2">
-        <div className="flex items-center justify-between">
-          <p className="text-xs text-[#CE9C68] uppercase tracking-wider">推しの豆</p>
-          {featuredBean && (
-            <button type="button" onClick={() => setShowBeanPicker(true)}
-              className="text-xs text-[#6b5a4a] active:opacity-60"
-            >
-              変更
-            </button>
-          )}
-        </div>
-        {featuredBean ? (
-          <div className="bg-[#2E2018] rounded-xl p-4 flex gap-3 items-center">
-            {featuredBean.photoDataUrl && (
-              <img src={featuredBean.photoDataUrl} alt="" className="w-20 h-20 rounded-lg object-cover shrink-0 border border-[#3e3020] shadow-md" />
-            )}
-            <div className="min-w-0 flex-1">
-              <p className="text-[#F7EFE6] font-semibold truncate">{featuredBean.name}</p>
-              <p className="text-xs text-[#CE9C68] mt-1">
-                {ROAST_LEVEL_LABELS[featuredBean.roastLevel]}
-                {featuredBean.origin ? ` · ${featuredBean.origin}` : ''}
-                {featuredBean.farm ? ` / ${featuredBean.farm}` : ''}
-              </p>
-              {featuredBean.roastedAt && (
-                <p className="text-xs text-[#6b5a4a] mt-0.5">
-                  焙煎から {daysSinceRoast(featuredBean.roastedAt)} 日
-                </p>
-              )}
-            </div>
-          </div>
-        ) : (
-          <button
-            type="button"
-            onClick={() => setShowBeanPicker(true)}
-            className="w-full border border-dashed border-[#3e3020] rounded-xl p-5 flex flex-col items-center gap-1.5 text-[#4a3a2a] active:opacity-70"
-          >
-            <span className="text-2xl leading-none">＋</span>
-            <span className="text-sm">推しの豆を飾る</span>
-          </button>
-        )}
-      </div>
-      )}
-
-      {/* お気に入り（記録があるか、お気に入りを設定済みのときだけ表示。初回は畳む） */}
-      {(hasRecords || featuredItem) && (
-      <div className="flex flex-col gap-2">
-        <div className="flex items-center justify-between">
-          <p className="text-xs text-[#CE9C68] uppercase tracking-wider">お気に入り</p>
-          {featuredItem && (
-            <button type="button" onClick={openItemPicker}
-              className="text-xs text-[#6b5a4a] active:opacity-60"
-            >
-              変更
-            </button>
-          )}
-        </div>
-        {featuredItem?.type === 'photo' ? (
-          <div className="rounded-xl overflow-hidden relative">
-            <img
-              src={featuredItem.dataUrl}
-              alt="お気に入り"
-              className="w-full object-cover"
-              style={{ maxHeight: '200px' }}
-            />
-            {featuredItem.caption && (
-              <div className="absolute bottom-0 left-0 right-0 bg-black/50 px-3 py-2">
-                <p className="text-xs text-[#F7EFE6]">{featuredItem.caption}</p>
-              </div>
-            )}
-          </div>
-        ) : featuredItem?.type === 'equipment' && featuredEquipment ? (
-          <div className="bg-[#2E2018] rounded-xl p-4 flex gap-3 items-center">
-            {featuredEquipment.photoDataUrl && (
-              <img src={featuredEquipment.photoDataUrl} alt="" className="w-20 h-20 rounded-lg object-cover shrink-0 border border-[#3e3020] shadow-md" />
-            )}
-            <div className="min-w-0 flex-1">
-              <p className="text-[#F7EFE6] font-semibold truncate">{featuredEquipment.name}</p>
-              <p className="text-xs text-[#CE9C68] mt-1">
-                {EQUIPMENT_TYPE_LABELS[featuredEquipment.type]}
-                {featuredEquipment.maker ? ` · ${featuredEquipment.maker}` : ''}
-              </p>
-              {featuredEquipment.sizeNote && (
-                <p className="text-xs text-[#6b5a4a] mt-0.5">{featuredEquipment.sizeNote}</p>
-              )}
-            </div>
-          </div>
-        ) : (
-          <button
-            type="button"
-            onClick={openItemPicker}
-            className="w-full border border-dashed border-[#3e3020] rounded-xl p-5 flex flex-col items-center gap-1.5 text-[#4a3a2a] active:opacity-70"
-          >
-            <span className="text-2xl leading-none">＋</span>
-            <span className="text-sm">お気に入りの器具・写真を飾る</span>
-          </button>
-        )}
-      </div>
-      )}
-
       {/* ─── 飲んだ感想を残す ─── */}
       {showTastingSheet && (
         <TastingSheet
@@ -1185,67 +624,6 @@ export default function HomePage() {
           onDetail={() => { setShowQuickSheet(false); navigate('/brew') }}
           onClose={() => setShowQuickSheet(false)}
         />
-      )}
-
-      {/* ─── カフェ版クイック記録シート ─── */}
-      {showCafeQuickSheet && lastVisit && (
-        <div
-          className="fixed inset-0 bg-black/70 flex items-end justify-center z-50"
-          onClick={() => setShowCafeQuickSheet(false)}
-        >
-          <div
-            className="bg-[#2E2018] rounded-t-2xl w-full max-w-lg p-5 pb-8 flex flex-col gap-4"
-            onClick={e => e.stopPropagation()}
-          >
-            <h3 className="text-[#F7EFE6] font-semibold">また、あのカフェの一杯</h3>
-
-            {/* 前回の一杯のサマリ（読み取り専用） */}
-            <div className="bg-[#3e3020] rounded-xl p-4 flex flex-col gap-2">
-              <div className="flex items-baseline justify-between gap-2">
-                <p className="text-sm text-[#F7EFE6] font-medium truncate">{lastVisit.cafeName}</p>
-                {lastVisit.decaf && (
-                  <span className="text-[10px] text-[#CE9C68] shrink-0">デカフェ</span>
-                )}
-              </div>
-              <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-[#CE9C68]">
-                {(lastVisit.drinkName || lastVisit.drinkType) && (
-                  <span>
-                    {lastVisit.drinkName ?? CAFE_DRINK_TYPE_LABELS[lastVisit.drinkType!]}
-                    {lastVisit.size ? `（${CAFE_DRINK_SIZE_LABELS[lastVisit.size]}）` : ''}
-                  </span>
-                )}
-                {lastVisit.price != null && <span>¥{lastVisit.price.toLocaleString()}</span>}
-              </div>
-            </div>
-
-            {cafeQuickPrediction && cafeQuickPrediction.mg >= 5 && (
-              <p className="text-[11px] text-[#A8916F] text-center">
-                いま飲むと、就寝時（{cafeQuickPrediction.hour.toString().padStart(2, '0')}:{cafeQuickPrediction.minute.toString().padStart(2, '0')}）の推定残留量は約{Math.round(cafeQuickPrediction.mg)}mg（個人差があります）
-              </p>
-            )}
-
-            <div className="flex flex-col items-center gap-2">
-              <p className="text-xs text-[#CE9C68]">今日の一杯はどうでしたか？</p>
-              <StarRating value={cafeQuickRating} onChange={setCafeQuickRating} />
-            </div>
-
-            <button
-              type="button"
-              onClick={handleCafeQuickSave}
-              disabled={cafeQuickRating === 0 || cafeQuickSaving}
-              className="w-full bg-[#993C1D] text-[#F7EFE6] py-3.5 rounded-2xl text-base font-semibold active:opacity-80 disabled:opacity-40"
-            >
-              {cafeQuickSaving ? '保存中...' : 'この一杯を記録する'}
-            </button>
-            <button
-              type="button"
-              onClick={() => { setShowCafeQuickSheet(false); navigate('/cafe') }}
-              className="text-sm text-[#CE9C68] text-center active:opacity-70"
-            >
-              詳しく記録する →
-            </button>
-          </div>
-        </div>
       )}
 
       {/* ─── 針を落とす（評価待ち）シート ─── */}
@@ -1348,195 +726,6 @@ export default function HomePage() {
           roastLevel={latestPending?.bean?.roastLevel}
           onDone={handleRateAnimDone}
         />
-      )}
-
-      {/* ─── 豆ピッカーモーダル ─── */}
-      {showBeanPicker && (
-        <div className="fixed inset-0 bg-black/70 flex items-end justify-center z-50 px-0">
-          <div className="bg-[#2E2018] rounded-t-2xl w-full max-w-lg max-h-[75vh] flex flex-col">
-            <div className="flex items-center justify-between px-4 py-4 border-b border-[#3e3020] shrink-0">
-              <p className="text-[#F7EFE6] font-semibold">推しの豆を選ぶ</p>
-              <button type="button" onClick={() => setShowBeanPicker(false)}
-                className="text-[#6b5a4a] text-xl w-8 h-8 flex items-center justify-center"
-              >
-                ✕
-              </button>
-            </div>
-            <div className="overflow-y-auto p-4 flex flex-col gap-2">
-              {beans.length === 0 ? (
-                <EmptyState
-                  title="登録した豆がありません"
-                  description="ストックに豆を登録すると、ここから推しの一袋を選べます"
-                  action={{ label: 'ストックを開く', onClick: () => navigate('/stock') }}
-                />
-              ) : (
-                beans.map(bean => (
-                  <button
-                    key={bean.id}
-                    type="button"
-                    onClick={() => { updateFeaturedBeanId(bean.id); setShowBeanPicker(false) }}
-                    className={`w-full text-left p-4 rounded-xl active:opacity-80 ${
-                      bean.id === featuredBeanId ? 'bg-[#993C1D]' : 'bg-[#3e3020]'
-                    }`}
-                  >
-                    <p className="text-[#F7EFE6] font-medium">{bean.name}</p>
-                    <p className="text-xs text-[#CE9C68] mt-0.5">
-                      {ROAST_LEVEL_LABELS[bean.roastLevel]}
-                      {bean.origin ? ` · ${bean.origin}` : ''}
-                    </p>
-                  </button>
-                ))
-              )}
-              {featuredBeanId && (
-                <button
-                  type="button"
-                  onClick={() => { updateFeaturedBeanId(null); setShowBeanPicker(false) }}
-                  className="text-xs text-[#6b5a4a] py-3 text-center"
-                >
-                  選択を解除する
-                </button>
-              )}
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* ─── お気に入りピッカーモーダル ─── */}
-      {showItemPicker && (
-        <div className="fixed inset-0 bg-black/70 flex items-end justify-center z-50 px-0">
-          <div className="bg-[#2E2018] rounded-t-2xl w-full max-w-lg max-h-[80vh] flex flex-col">
-            <div className="flex items-center justify-between px-4 py-4 border-b border-[#3e3020] shrink-0">
-              <p className="text-[#F7EFE6] font-semibold">お気に入りを選ぶ</p>
-              <button type="button"
-                onClick={() => { setShowItemPicker(false); setPhotoPreview(null) }}
-                className="text-[#6b5a4a] text-xl w-8 h-8 flex items-center justify-center"
-              >
-                ✕
-              </button>
-            </div>
-
-            {/* タブ */}
-            <div className="flex border-b border-[#3e3020] shrink-0">
-              {(['equipment', 'photo'] as const).map(tab => (
-                <button
-                  key={tab}
-                  type="button"
-                  onClick={() => { setItemPickerTab(tab); setPhotoPreview(null) }}
-                  className={`flex-1 py-2.5 text-sm font-medium transition-colors border-b-2 ${
-                    itemPickerTab === tab
-                      ? 'text-[#CE9C68] border-[#993C1D]'
-                      : 'text-[#6b5a4a] border-transparent'
-                  }`}
-                >
-                  {tab === 'equipment' ? '器具' : '写真'}
-                </button>
-              ))}
-            </div>
-
-            <div className="overflow-y-auto p-4 flex flex-col gap-3">
-              {itemPickerTab === 'equipment' ? (
-                equipment.length === 0 ? (
-                  <EmptyState
-                    title="登録した器具がありません"
-                    description="ストックに器具を登録すると、ここからお気に入りを選べます"
-                    action={{ label: 'ストックを開く', onClick: () => navigate('/stock') }}
-                  />
-                ) : (
-                  <>
-                    {equipment.map(eq => (
-                      <button
-                        key={eq.id}
-                        type="button"
-                        onClick={() => {
-                          updateFeaturedItem({ type: 'equipment', id: eq.id })
-                          setShowItemPicker(false)
-                        }}
-                        className={`w-full text-left p-4 rounded-xl active:opacity-80 ${
-                          featuredItem?.type === 'equipment' && featuredItem.id === eq.id
-                            ? 'bg-[#993C1D]'
-                            : 'bg-[#3e3020]'
-                        }`}
-                      >
-                        <p className="text-[#F7EFE6] font-medium">{eq.name}</p>
-                        <p className="text-xs text-[#CE9C68] mt-0.5">
-                          {EQUIPMENT_TYPE_LABELS[eq.type]}
-                          {eq.maker ? ` · ${eq.maker}` : ''}
-                        </p>
-                      </button>
-                    ))}
-                    {featuredItem && (
-                      <button
-                        type="button"
-                        onClick={() => { updateFeaturedItem(null); setShowItemPicker(false) }}
-                        className="text-xs text-[#6b5a4a] py-2 text-center"
-                      >
-                        選択を解除する
-                      </button>
-                    )}
-                  </>
-                )
-              ) : (
-                /* 写真タブ */
-                photoPreview ? (
-                  <div className="flex flex-col gap-4">
-                    <img src={photoPreview} alt="プレビュー"
-                      className="w-full rounded-xl object-cover"
-                      style={{ maxHeight: '200px' }}
-                    />
-                    <input
-                      type="text"
-                      value={photoCaption}
-                      onChange={e => setPhotoCaption(e.target.value)}
-                      placeholder="キャプション（任意）"
-                      className="w-full bg-[#3e3020] text-[#F7EFE6] rounded-xl px-4 py-3 text-sm outline-none placeholder-[#4a3a2a]"
-                    />
-                    <div className="flex gap-3">
-                      <button type="button" onClick={() => setPhotoPreview(null)}
-                        className="flex-1 py-3 rounded-xl bg-[#3e3020] text-[#CE9C68] text-sm"
-                      >
-                        やり直す
-                      </button>
-                      <button type="button" onClick={handleSavePhoto}
-                        className="flex-1 py-3 rounded-xl bg-[#993C1D] text-[#F7EFE6] text-sm font-semibold"
-                      >
-                        この写真を飾る
-                      </button>
-                    </div>
-                  </div>
-                ) : (
-                  <div className="flex flex-col gap-3">
-                    <button
-                      type="button"
-                      onClick={() => photoInputRef.current?.click()}
-                      className="w-full border border-dashed border-[#3e3020] rounded-xl p-8 flex flex-col items-center gap-2 text-[#4a3a2a] active:opacity-70"
-                    >
-                      <CameraIcon size={32} />
-                      <span className="text-sm">写真を選ぶ</span>
-                      <span className="text-xs">器具・カップ・淹れている風景など</span>
-                    </button>
-                    {featuredItem && (
-                      <button
-                        type="button"
-                        onClick={() => { updateFeaturedItem(null); setShowItemPicker(false) }}
-                        className="text-xs text-[#6b5a4a] py-2 text-center"
-                      >
-                        選択を解除する
-                      </button>
-                    )}
-                  </div>
-                )
-              )}
-
-              <input
-                ref={photoInputRef}
-                type="file"
-                accept="image/*"
-                onChange={handlePhotoFile}
-                className="hidden"
-              />
-            </div>
-          </div>
-        </div>
       )}
     </div>
   )

@@ -2,7 +2,7 @@ import { useState, useEffect, useMemo } from 'react'
 import { useNavigate } from 'react-router-dom'
 import type { Brew, Bean, CafeVisit } from '../db'
 import {
-  getAllBrews, getAllBeans, getAllCafeVisits,
+  getAllBrews, getAllBeans, getAllCafeVisits, getAllCaffeineIntakes,
   formatBrewDateShort, formatSecToMmSs, ROAST_LEVEL_LABELS, beanOrigins, isTastingOnly,
 } from '../db'
 import BeanPreferenceCard from '../components/analysis/BeanPreferenceCard'
@@ -21,7 +21,10 @@ import {
   generateInsight, rankBrews,
   calcMonthlyTrend, calcBestConditions, calcBeanStats, calcAgingWindow,
 } from '../components/analysis/stats'
-import { RankBadge, GlobeIcon, CupIcon } from '../components/icons'
+import { RankBadge, GlobeIcon, CupIcon, TrophyIcon, CafeIcon } from '../components/icons'
+import TodayStats from '../components/home/TodayStats'
+import { calcBestDrink, calcTodaySummary, calcTopCafe, type TodaySummary } from '../components/analysis/highlights'
+import { calcPassport } from '../components/passport/passportStats'
 import { cafeCostAverage, homeCostAverage, type CostAverage } from '../components/analysis/brewCost'
 
 function isThisMonth(brew: Brew): boolean {
@@ -123,12 +126,15 @@ export default function AnalysisPage() {
   const [beanMap, setBeanMap] = useState<Map<string, Bean>>(new Map())
   const [trendMonths, setTrendMonths] = useState<6 | 12>(6)
   const [dbError, setDbError] = useState(false)
+  // 今日の数値（ホームから移した）。残留量はコーヒー以外のカフェイン飲料も合算する
+  const [today, setToday] = useState<TodaySummary | null>(null)
 
   useEffect(() => {
-    Promise.all([getAllBrews(), getAllBeans(), getAllCafeVisits()]).then(([bs, beans, vs]) => {
+    Promise.all([getAllBrews(), getAllBeans(), getAllCafeVisits(), getAllCaffeineIntakes()]).then(([bs, beans, vs, others]) => {
       setBrews(bs)
       setVisits(vs)
       setBeanMap(new Map(beans.map(b => [b.id, b])))
+      setToday(calcTodaySummary(bs, vs, others))
     }).catch(() => setDbError(true))
   }, [])
 
@@ -172,6 +178,10 @@ export default function AnalysisPage() {
     () => brews.filter(b => (b.rating ?? 0) >= 4 && !isTastingOnly(b)).length,
     [brews],
   )
+  // 今月のベストドリンク・よく行くカフェ（ホームから移した）
+  const bestDrink = useMemo(() => calcBestDrink(brews, beanMap, visits), [brews, beanMap, visits])
+  const topCafe = useMemo(() => calcTopCafe(visits), [visits])
+  const passport = useMemo(() => calcPassport(brews, [...beanMap.values()], visits), [brews, beanMap, visits])
   // 豆の好み（星と豆の情報だけ。カッピング不要）
   const beanPref = useMemo(
     () => calcBeanPreference(brews, visits, [...beanMap.values()]),
@@ -460,6 +470,44 @@ export default function AnalysisPage() {
         </section>
       )}
 
+      {/* 今日と今月（ホームの整理で移した数字）。記録が1件でもあるときだけ */}
+      {(brews.length > 0 || visits.length > 0) && (
+        <section className="flex flex-col gap-3">
+          <h3 className="text-sm font-semibold text-[#CE9C68]">今日と今月</h3>
+          {today && (
+            <TodayStats
+              cups={today.cups}
+              residualMg={today.residualMg}
+              streak={today.streak}
+              onCaffeine={() => navigate('/caffeine')}
+            />
+          )}
+          {(bestDrink || topCafe) && (
+            <div className="grid grid-cols-2 gap-3">
+              {bestDrink && (
+                <div className={`bg-[#2E2018] rounded-xl p-3 flex flex-col ${topCafe ? '' : 'col-span-2'}`}>
+                  <p className="text-[11px] text-[#CE9C68] mb-1.5 flex items-center gap-1">
+                    <TrophyIcon size={12} /> 今月のベスト
+                  </p>
+                  <p className="text-sm text-[#F7EFE6] font-semibold leading-snug line-clamp-2 flex-1">{bestDrink.name}</p>
+                  <p className="text-xs text-[#CE9C68] tracking-tight mt-2">{'★'.repeat(bestDrink.rating)}</p>
+                  {bestDrink.count > 1 && <p className="text-[11px] text-[#A8916F] mt-0.5">{bestDrink.count}回記録</p>}
+                </div>
+              )}
+              {topCafe && (
+                <div className={`bg-[#2E2018] rounded-xl p-3 flex flex-col ${bestDrink ? '' : 'col-span-2'}`}>
+                  <p className="text-[11px] text-[#CE9C68] mb-1.5 flex items-center gap-1">
+                    <CafeIcon size={12} /> よく行くカフェ
+                  </p>
+                  <p className="text-sm text-[#F7EFE6] font-semibold leading-snug line-clamp-2 flex-1">{topCafe.name}</p>
+                  <p className="text-[11px] text-[#A8916F] mt-2">今月{topCafe.count}回</p>
+                </div>
+              )}
+            </div>
+          )}
+        </section>
+      )}
+
       {/* 月間ランキング */}
       <RankingSection
         title={monthLabel}
@@ -575,10 +623,25 @@ export default function AnalysisPage() {
           <span className="text-[#CE9C68]"><GlobeIcon size={24} /></span>
           <div className="text-left">
             <p className="text-[#F7EFE6] text-sm font-semibold">産地パスポート</p>
-            <p className="text-xs text-[#6b5a4a] mt-0.5">記録した豆の産地を一覧で確認</p>
+            {passport.visitedCount > 0 ? (
+              // 進捗（ホームの1行から移した）。「あと少し」が目に入ることが狙い
+              <span className="mt-1 flex items-center gap-2">
+                <span className="w-24 h-1.5 rounded-full bg-[#1a0a05] overflow-hidden">
+                  <span
+                    className="block h-full rounded-full bg-[#993C1D]"
+                    style={{ width: `${(passport.visitedCount / passport.totalCountries) * 100}%` }}
+                  />
+                </span>
+                <span className="text-xs text-[#A8916F] tabular-nums">
+                  {passport.visitedCount} / {passport.totalCountries}か国
+                </span>
+              </span>
+            ) : (
+              <p className="text-xs text-[#A8916F] mt-0.5">記録した豆の産地を一覧で確認</p>
+            )}
           </div>
         </div>
-        <span className="text-[#6b5a4a] text-sm">→</span>
+        <span className="text-[#A8916F] text-sm">→</span>
       </button>
     </div>
   )

@@ -20,8 +20,8 @@ const STEPS = [
   },
   {
     visual: <span className="text-[#CE9C68]"><CupIcon size={64} strokeWidth={1.4} /></span>,
-    title: '前回値からそのまま始まる',
-    body: '「淹れる」を押すと、前回の記録がそのまま入力済みで表示されます。変えたところだけ直すだけで、記録が完成します。',
+    title: '感想だけでも、淹れ方まででも',
+    body: '「飲んだ感想を残す」なら、星と味を選ぶだけですぐ記録できます。こだわりたい日は「淹れる」から。前回の条件が入った状態で始まり、変えたところだけ直せば完成です。',
   },
   {
     visual: <span className="text-[#CE9C68]"><CafeIcon size={64} strokeWidth={1.4} /></span>,
@@ -31,7 +31,7 @@ const STEPS = [
   {
     visual: <span className="text-[#CE9C68]"><AnalysisIcon size={64} strokeWidth={1.4} /></span>,
     title: '記録が積み重なるほど深まる',
-    body: '分析画面では、あなたの好みをレーダーチャートで可視化。今月の一杯ランキングも確認できます。',
+    body: '分析画面では、好きな産地や焙煎度、味の傾向が見えてきます。今日と今月の記録やランキングもここで確認できます。',
   },
   {
     visual: <span className="text-[#CE9C68]"><DownloadIcon size={64} strokeWidth={1.4} /></span>,
