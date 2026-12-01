@@ -1,6 +1,13 @@
-import { useState } from 'react'
-import type { Bean, Brew } from '../../db'
-import { ROAST_LEVEL_LABELS, beanBagNumber } from '../../db'
+import { useEffect, useMemo, useState } from 'react'
+import type { Bean, Brew, CafeVisit } from '../../db'
+import { ROAST_LEVEL_LABELS, beanBagNumber, getAllCafeVisits } from '../../db'
+import { CAFE_CHAINS } from '../../db/cafes'
+import OriginInput from '../OriginInput'
+import { CafeIcon } from '../icons'
+import { CHAIN_DRINKS } from '../cafe/chainDrinks'
+import {
+  ESTIMATE_SOURCE_LABELS, estimateCafeDrink, estimateCafeTastingCaffeine, formatEstimate, normalizeDrinkName,
+} from '../cafe/drinkEstimate'
 import StarRating from '../brew/StarRating'
 import FlavorChips from '../brew/FlavorChips'
 import BeanPickerModal from '../brew/BeanPickerModal'
@@ -14,9 +21,10 @@ import type { TastingInput } from './tastingRecord'
 //
 // 何を飲んだか:
 //  - 豆が分かる → ストックから（前回の豆が最初から選ばれている）／新しい豆はストックと同じフォーム（AI 読み取り付き）
+//  - 豆は分からないが、お店で飲んだ → 店名＋ドリンク名でカフェ記録として残す。豆は過去の記録→定番一覧から推定（印付き）
 //  - 分からない → 「不明」で残す（記録としては残るが、味の傾向・ランキングには入れない）
 
-type Choice = { kind: 'bean'; bean: Bean } | { kind: 'unknown' } | null
+type Choice = { kind: 'bean'; bean: Bean } | { kind: 'cafe' } | { kind: 'unknown' } | null
 
 interface Props {
   /** 最初に選んでおく豆（前回の豆＝今の袋に付け替え済み）。編集時は無視 */
@@ -28,6 +36,14 @@ interface Props {
   saving: boolean
   onSave: (input: TastingInput) => void
   onClose: () => void
+}
+
+/** 表記ゆれ（ひらがな/カタカナ・空白など）を同じ名前として1つにまとめる */
+function uniqueByName(seen: Set<string>, name: string): boolean {
+  const k = normalizeDrinkName(name)
+  if (seen.has(k)) return false
+  seen.add(k)
+  return true
 }
 
 // 星の一言（いつもの一杯と同じ文言）
@@ -46,14 +62,90 @@ export default function TastingSheet({
   const [choice, setChoice] = useState<Choice>(() => initialChoice(editing, defaultBean))
   const [showPicker, setShowPicker] = useState(false)
   const [showNewBean, setShowNewBean] = useState(false)
+  // お店で飲んだ
+  const [cafeName, setCafeName] = useState('')
+  const [drinkName, setDrinkName] = useState('')
+  const [useEstimate, setUseEstimate] = useState(true)
+  const [visits, setVisits] = useState<CafeVisit[]>([])
 
-  const canSave = rating > 0 && choice !== null && !saving
+  // 店名・ドリンク名の候補と推定に使う（シートを開いたときに一度だけ読む）
+  useEffect(() => {
+    let alive = true
+    getAllCafeVisits().then(v => { if (alive) setVisits(v) }).catch(() => {})
+    return () => { alive = false }
+  }, [])
+
+  const recentCafes = useMemo(() => {
+    const seen = new Set<string>()
+    return [...visits]
+      .sort((a, b) => b.visitedAt.localeCompare(a.visitedAt))
+      .map(v => v.cafeName)
+      .filter(n => n && uniqueByName(seen, n))
+  }, [visits])
+
+  // ドリンク名の候補: その店の過去のドリンク（新しい順）＋定番一覧のその店のドリンク
+  const drinkCandidates = useMemo(() => {
+    const cafe = normalizeDrinkName(cafeName)
+    if (!cafe) return { recent: [] as string[], master: [] as string[] }
+    const seen = new Set<string>()
+    const recent = [...visits]
+      .filter(v => normalizeDrinkName(v.cafeName) === cafe && v.drinkName)
+      .sort((a, b) => b.visitedAt.localeCompare(a.visitedAt))
+      .map(v => v.drinkName!)
+      .filter(n => uniqueByName(seen, n))
+    const master = CHAIN_DRINKS
+      .filter(d => cafe.includes(normalizeDrinkName(d.cafe)))
+      .map(d => d.drink)
+      .filter(n => uniqueByName(seen, n))
+    // 入力中の名前と表記ゆれだけ違う候補は出さない（「はうすぶれんど」と「ハウスブレンド」を並べない）
+    const typed = normalizeDrinkName(drinkName)
+    const notTyped = (n: string) => normalizeDrinkName(n) !== typed
+    return { recent: recent.filter(notTyped), master: master.filter(notTyped) }
+  }, [cafeName, drinkName, visits])
+
+  const estimate = useMemo(
+    () => (choice?.kind === 'cafe' ? estimateCafeDrink(cafeName, drinkName, visits) : null),
+    [choice, cafeName, drinkName, visits],
+  )
+
+  const cafeReady = cafeName.trim() !== '' && drinkName.trim() !== ''
+  const canSave = rating > 0 && choice !== null && (choice.kind !== 'cafe' || cafeReady) && !saving
   const selectedBean = choice?.kind === 'bean' ? choice.bean : undefined
   const aiEnabled = isLabelScanEnabled()
 
   const handleSave = () => {
     if (!canSave) return
+    if (choice?.kind === 'cafe') {
+      const c = estimateCafeTastingCaffeine(cafeName, drinkName, visits)
+      onSave({
+        rating, flavors,
+        cafe: {
+          cafeName, drinkName,
+          estimate: useEstimate && estimate ? estimate : undefined,
+          caffeine: c.caffeine,
+        },
+      })
+      return
+    }
     onSave({ rating, flavors, bean: selectedBean })
+  }
+
+  const choiceButton = (kind: 'cafe' | 'unknown', label: string) => {
+    const on = choice?.kind === kind
+    return (
+      <button
+        type="button"
+        onClick={() => setChoice({ kind })}
+        aria-pressed={on}
+        className={`min-h-11 rounded-xl px-3 py-2 text-xs font-medium border active:opacity-80 ${
+          on
+            ? 'bg-[#3e3020] border-[#CE9C68] text-[#F7EFE6] font-semibold'
+            : 'bg-[#1a0a05] border-[#3e3020] text-[#CE9C68]'
+        }`}
+      >
+        {on ? `✓ ${label}` : label}
+      </button>
+    )
   }
 
   return (
@@ -118,7 +210,7 @@ export default function TastingSheet({
                 type="button"
                 onClick={() => setShowPicker(true)}
                 className={`w-full min-h-11 rounded-xl p-3 text-sm text-left active:opacity-80 border ${
-                  choice?.kind === 'unknown'
+                  choice?.kind === 'unknown' || choice?.kind === 'cafe'
                     ? 'bg-[#1a0a05] border-[#3e3020] text-[#A8916F]'
                     : 'bg-[#1a0a05] border-dashed border-[#CE9C68]/60 text-[#CE9C68]'
                 }`}
@@ -127,27 +219,69 @@ export default function TastingSheet({
               </button>
             )}
 
-            <div className="grid grid-cols-2 gap-2">
-              <button
-                type="button"
-                onClick={() => setShowNewBean(true)}
-                className="min-h-11 rounded-xl px-3 py-2 text-xs font-medium border border-dashed border-[#993C1D]/70 text-[#CE9C68] active:opacity-80"
-              >
-                {aiEnabled ? '＋ 新しい豆（写真で読み取り）' : '＋ 新しい豆を追加'}
-              </button>
-              <button
-                type="button"
-                onClick={() => setChoice({ kind: 'unknown' })}
-                aria-pressed={choice?.kind === 'unknown'}
-                className={`min-h-11 rounded-xl px-3 py-2 text-xs font-medium border active:opacity-80 ${
-                  choice?.kind === 'unknown'
-                    ? 'bg-[#3e3020] border-[#CE9C68] text-[#F7EFE6] font-semibold'
-                    : 'bg-[#1a0a05] border-[#3e3020] text-[#CE9C68]'
-                }`}
-              >
-                {choice?.kind === 'unknown' ? '✓ 分からない' : '分からない'}
-              </button>
+            <button
+              type="button"
+              onClick={() => setShowNewBean(true)}
+              className="w-full min-h-11 rounded-xl px-3 py-2 text-xs font-medium border border-dashed border-[#993C1D]/70 text-[#CE9C68] active:opacity-80"
+            >
+              {aiEnabled ? '＋ 新しい豆（袋の写真で読み取り）' : '＋ 新しい豆を追加'}
+            </button>
+
+            <p className="text-[11px] text-[#A8916F] pt-1">豆が分からないとき</p>
+            {/* 感想だけの記録（Brew）を直すときは、カフェ記録には変えられないので出さない */}
+            <div className={`grid gap-2 ${editing ? 'grid-cols-1' : 'grid-cols-2'}`}>
+              {!editing && choiceButton('cafe', 'お店で飲んだ')}
+              {choiceButton('unknown', '分からない')}
             </div>
+
+            {choice?.kind === 'cafe' && (
+              <div className="bg-[#1a0a05] rounded-xl p-3 space-y-3">
+                <label className="block space-y-1">
+                  <span className="text-[11px] text-[#A8916F]">お店の名前</span>
+                  <OriginInput
+                    value={cafeName}
+                    onChange={setCafeName}
+                    placeholder="例: ドトール"
+                    recentOrigins={recentCafes}
+                    master={CAFE_CHAINS}
+                    suggestionIcon={<CafeIcon size={13} />}
+                  />
+                </label>
+                <label className="block space-y-1">
+                  <span className="text-[11px] text-[#A8916F]">ドリンクの名前</span>
+                  <OriginInput
+                    value={drinkName}
+                    onChange={setDrinkName}
+                    placeholder="例: ブレンドコーヒー"
+                    recentOrigins={drinkCandidates.recent}
+                    master={drinkCandidates.master}
+                    suggestionIcon={<CafeIcon size={13} />}
+                  />
+                </label>
+                {cafeReady && (estimate ? (
+                  <div className="rounded-lg border border-dashed border-[#CE9C68]/60 p-3 space-y-1.5">
+                    <p className="text-xs text-[#F7EFE6]">
+                      <span className="inline-block mr-1.5 px-1.5 py-0.5 rounded bg-[#3e3020] text-[10px] text-[#CE9C68] font-semibold">推定</span>
+                      {formatEstimate(estimate)}
+                    </p>
+                    <p className="text-[11px] text-[#A8916F]">{ESTIMATE_SOURCE_LABELS[estimate.source]}。あとで記録の編集から直せます</p>
+                    <label className="flex items-center gap-2 min-h-11 text-xs text-[#CE9C68]">
+                      <input
+                        type="checkbox"
+                        checked={useEstimate}
+                        onChange={e => setUseEstimate(e.target.checked)}
+                        className="w-4 h-4 accent-[#993C1D]"
+                      />
+                      この推定を好みの傾向に使う
+                    </label>
+                  </div>
+                ) : (
+                  <p className="text-[11px] text-[#A8916F] leading-relaxed">
+                    豆の手がかりがないので、お店と一杯の記録として残します（産地はあとで記録の編集から入れられます）。
+                  </p>
+                ))}
+              </div>
+            )}
 
             {choice?.kind === 'unknown' && (
               <p className="text-[11px] text-[#A8916F] leading-relaxed">
@@ -163,7 +297,9 @@ export default function TastingSheet({
           </div>
 
           <p className="text-[11px] text-[#A8916F] leading-relaxed">
-            カフェインは1杯ぶんの目安（約96mg・参考値）として数えます。
+            {choice?.kind === 'cafe'
+              ? 'カフェインは前回の同じ一杯の種類とサイズか、1杯ぶんの目安（約96mg）で数えます（参考値）。'
+              : 'カフェインは1杯ぶんの目安（約96mg・参考値）として数えます。'}
           </p>
 
           {/* 保存は常に見える位置に（味のチップが長くても、星を付けてすぐ残せるように） */}
@@ -178,7 +314,11 @@ export default function TastingSheet({
             </button>
             {!canSave && !saving && (
               <p className="text-[11px] text-[#A8916F] text-center">
-                {rating === 0 ? '星を選ぶと残せます' : '何を飲んだか（分からなければ「分からない」）を選んでください'}
+                {rating === 0
+                  ? '星を選ぶと残せます'
+                  : choice?.kind === 'cafe'
+                    ? 'お店とドリンクの名前を入れてください'
+                    : '何を飲んだか（分からなければ「分からない」）を選んでください'}
               </p>
             )}
           </div>

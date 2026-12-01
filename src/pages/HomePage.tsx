@@ -7,7 +7,7 @@ import FlavorChips from '../components/brew/FlavorChips'
 import SaveAnimation from '../components/brew/SaveAnimation'
 import QuickBrewSheet from '../components/brew/QuickBrewSheet'
 import TastingSheet from '../components/home/TastingSheet'
-import { toTastingBrew, type TastingInput } from '../components/home/tastingRecord'
+import { toTastingBrew, toTastingVisit, type TastingInput } from '../components/home/tastingRecord'
 import HomeHero from '../components/home/HomeHero'
 import RecentJackets from '../components/home/RecentJackets'
 import type { RecentJacketItem } from '../components/home/RecentJackets'
@@ -15,7 +15,7 @@ import { jacketColor } from '../components/library/jacketColor'
 import type { QuickPreset, QuickSaveInput } from '../components/brew/QuickBrewSheet'
 import { buildQuickPresets } from '../components/brew/quickPresets'
 import { useToast } from '../components/Toast'
-import { getAllBrews, getAllBeans, getAllCafeVisits, getAllCaffeineIntakes, getAllRecipes, putBrew, deleteBrew, getBrewCount, getSleepLog, putSleepLog, putBean } from '../db'
+import { getAllBrews, getAllBeans, getAllCafeVisits, getAllCaffeineIntakes, getAllRecipes, putBrew, deleteBrew, putCafeVisit, deleteCafeVisit, getBrewCount, getSleepLog, putSleepLog, putBean } from '../db'
 import type { Brew, Bean, CafeVisit, CuppingScores, RoastLevel } from '../db'
 import {
   formatBrewDateShort, getBrewEquipmentIds,
@@ -74,7 +74,7 @@ export default function HomePage() {
   const [quickSavedRated, setQuickSavedRated] = useState(true) // 演出の出し分け（星ありはフル）
   // 直前に保存した1件（トーストの「取り消す」対象）。取り消し済みの id は二重実行しない
   const [lastQuickSaved, setLastQuickSaved] = useState<
-    { id: string; label: string; roastLevel?: RoastLevel; emptiedBean?: Bean } | null
+    { id: string; label: string; roastLevel?: RoastLevel; emptiedBean?: Bean; kind?: 'cafe' } | null
   >(null)
   const undoneRef = useRef<Set<string>>(new Set())
   const [savedBrewCount, setSavedBrewCount] = useState(0)
@@ -294,6 +294,22 @@ export default function HomePage() {
     if (tastingSaving) return
     setTastingSaving(true)
     try {
+      // お店で飲んだ一杯はカフェ記録で残す（節目はブリューの杯数なので演出は通常の針を落とすだけ）
+      if (input.cafe) {
+        const visit = toTastingVisit({ ...input, cafe: input.cafe })
+        await withSaveTimeout(putCafeVisit(visit))
+        setLastQuickSaved({
+          id: visit.id,
+          label: [visit.cafeName, visit.drinkName].filter(Boolean).join(' · '),
+          kind: 'cafe',
+        })
+        setSavedBrewCount(0)
+        setQuickSavedRated(true)
+        setTastingSaving(false)
+        setShowTastingSheet(false)
+        setShowQuickAnim(true)
+        return
+      }
       const count = await getBrewCount()
       const brew = toTastingBrew(input)
       await withSaveTimeout(putBrew(brew))
@@ -316,11 +332,12 @@ export default function HomePage() {
   }
 
   // 直前のクイック記録を取り消す。自分が保存した1件だけを対象にし、二重実行しない
-  const handleQuickUndo = useCallback(async (id: string) => {
+  const handleQuickUndo = useCallback(async (id: string, kind?: 'cafe') => {
     if (undoneRef.current.has(id)) return
     undoneRef.current.add(id)
     try {
-      await deleteBrew(id)
+      if (kind === 'cafe') await deleteCafeVisit(id)
+      else await deleteBrew(id)
       setLastQuickSaved(null)
       loadHome()
       showToast('記録を取り消しました', { type: 'info' })
@@ -335,10 +352,10 @@ export default function HomePage() {
     setShowQuickAnim(false)
     loadHome()
     if (!lastQuickSaved) return
-    const { id, label, emptiedBean } = lastQuickSaved
+    const { id, label, emptiedBean, kind } = lastQuickSaved
     showToast(`記録しました · ${label}`, {
       type: 'success',
-      action: { label: '取り消す', onClick: () => { void handleQuickUndo(id) } },
+      action: { label: '取り消す', onClick: () => { void handleQuickUndo(id, kind) } },
     })
     if (emptiedBean) {
       showToast(`「${emptiedBean.name}」の残量が0になりました`, {

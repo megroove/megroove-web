@@ -81,8 +81,11 @@ competing する要求が出たら、必ずこの順位で判断する。
 - 聴いていた曲の記録（曲名・アーティスト。Side B の詳細・履歴オートコンプリート・ライブラリ検索の対象。
   分析には使わず、データ提供の対象外）
 - **飲んだ感想を残す**（ホーム。`src/components/home/TastingSheet.tsx`）: 星（必須）＋味のチップ＋何を飲んだか
-  （前回の豆が初期選択／新しい豆はストックと同じフォーム＝AI 読み取り付き〔`NewBeanSheet`〕／「分からない」）。
-  **条件を持たない Brew**（`entry: 'tasting'`）として残し、豆が無ければ「不明」。詳細は §5 の Brew
+  （前回の豆が初期選択／新しい豆はストックと同じフォーム＝AI 読み取り付き〔`NewBeanSheet`〕／**お店で飲んだ**／「分からない」）。
+  **条件を持たない Brew**（`entry: 'tasting'`）として残し、豆が無ければ「不明」。詳細は §5 の Brew。
+  「お店で飲んだ」は店名＋ドリンク名で**カフェ記録**として残し、豆を**推定**する（`src/components/cafe/drinkEstimate.ts`）:
+  同じ店×ドリンクの**自分で入れた産地**（新しい順）→ 同梱の定番一覧（`cafe/chainDrinks.ts`・**公式サイトで確認したものだけ**・出典URLと確認年月必須）→ 無ければ推定しない。
+  推定から推定は作らない。推定は §5 の CafeVisit `estimate` に分けて持ち、「豆の好み」にだけ効く（**パスポートには押さない**）
 - **豆の好み**（分析タブの先頭。`src/components/analysis/beanPreference.ts`＋`BeanPreferenceCard.tsx`）: **星と豆の情報だけ**で作る
   （カッピング不要＝感想だけの記録も効く）。値は**平均の星＋杯数**、2杯未満は平均を出さず薄く。
   産地の地域＝6軸レーダー（**平均を出せる地域が3つ未満のうちは棒**）／焙煎度＝浅→深の「山」（順序があるのでレーダーにしない）／
@@ -350,6 +353,9 @@ Brew（抽出ログ）が Bean と Recipe を参照し、そこから条件を�
 - decaf / scene / drinkStyle（いずれも任意。Brew と同じチップ）
 - **photoDataUrl（base64 JPEG、任意）**
 - メモ
+- estimate（任意）— 「お店で飲んだ」で付く豆の推定 `{ origins[], roastLevel?, source: 'history'|'chain' }`。**自分で入れた beanOrigin と混ぜない**
+  （beanOrigin があれば推定は使わない＝`visitOrigins()`）。豆の好みにだけ数え、パスポート・好みプロファイル・Year・データ提供には使わない。
+  種類とサイズは推測で保存しない（カフェインの参考値の算出にだけ使う）。編集画面で「推定を外す」ことができる。フィールド追加なので version は上げない
 
 ### CaffeineIntake（コーヒー以外のカフェイン飲料の摂取ログ）
 - id (UUID), 摂取日時 (consumedAt), category（energy/black_tea/green_tea/oolong_tea/cola/other）

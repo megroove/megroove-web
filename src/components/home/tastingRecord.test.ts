@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Brew } from '../../db'
-import { toTastingBrew } from './tastingRecord'
+import { toTastingBrew, toTastingVisit } from './tastingRecord'
 
 describe('toTastingBrew', () => {
   it('豆ありの感想: 条件を持たず、代表量のカフェインを入れる', () => {
@@ -36,5 +36,23 @@ describe('toTastingBrew', () => {
     expect(b.note).toBe('メモ')
     expect(b.beanId).toBeUndefined()
     expect(b.rating).toBe(5)
+  })
+})
+
+describe('toTastingVisit', () => {
+  it('お店の一杯: 店名とドリンク名で残し、推定は estimate に分ける（beanOrigin は空）', () => {
+    const v = toTastingVisit({
+      rating: 4, flavors: ['チョコ'],
+      cafe: {
+        cafeName: ' ドトール ', drinkName: 'ブレンド', caffeine: 150,
+        estimate: { origins: ['ブラジル'], source: 'chain' },
+      },
+    })
+    expect(v.cafeName).toBe('ドトール')
+    expect(v.drinkName).toBe('ブレンド')
+    expect(v.rating).toBe(4)
+    expect(v.beanOrigin).toBeUndefined()
+    expect(v.estimate).toEqual({ origins: ['ブラジル'], source: 'chain' })
+    expect(v.caffeineAmount).toBe(150)
   })
 })

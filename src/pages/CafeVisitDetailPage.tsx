@@ -7,6 +7,7 @@ import {
   formatBrewDate,
 } from '../db'
 import PhotoLightbox from '../components/PhotoLightbox'
+import { formatEstimate } from '../components/cafe/drinkEstimate'
 import { useToast, notifyDataRestored } from '../components/Toast'
 
 const CUPPING_LABELS: Record<string, string> = {
@@ -139,6 +140,9 @@ export default function CafeVisitDetailPage() {
           <Row label="飲み方" value={visit.drinkStyle!.join('・')} />
         )}
         {visit.beanOrigin && <Row label="豆の産地" value={visit.beanOrigin} />}
+        {!visit.beanOrigin && visit.estimate && (
+          <Row label="豆（推定）" value={formatEstimate(visit.estimate)} />
+        )}
         {visit.price != null && <Row label="価格" value={`¥${visit.price.toLocaleString()}`} />}
         {visit.caffeineAmount != null && (
           <Row label="推定カフェイン" value={`${visit.caffeineAmount}mg`} />

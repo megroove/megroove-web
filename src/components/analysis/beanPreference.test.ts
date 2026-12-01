@@ -62,6 +62,17 @@ describe('calcBeanPreference', () => {
     expect(p.topCountries[0].key).toBe('ケニア')
   })
 
+  it('カフェ記録は産地が無ければ推定を使い、推定の焙煎度も数える。自分で入れた産地が優先', () => {
+    const est = { origins: ['ブラジル', 'コロンビア'], roastLevel: 'dark' as const, source: 'chain' as const }
+    const v1 = { ...visit(undefined, 4), estimate: est }
+    const v2 = { ...visit(undefined, 2), estimate: est }
+    const v3 = { ...visit('ケニア', 5), estimate: est }
+    const p = calcBeanPreference([], [v1, v2, v3], [])
+    expect(region(p, '中南米')).toEqual({ key: '中南米', count: 2, avgRating: 3 })
+    expect(roast(p, 'dark').count).toBe(2)
+    expect(region(p, 'アフリカ').count).toBe(1)
+  })
+
   it('ブレンドは構成するすべての国に数え、同じ地域は1杯につき1回', () => {
     const blend = bean('blend', 'エチオピア', 'medium', { origins: ['エチオピア', 'ケニア', 'ブラジル'] })
     const p = calcBeanPreference([brew('blend', 4), brew('blend', 2)], [], [blend])

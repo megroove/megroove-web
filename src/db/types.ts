@@ -143,7 +143,21 @@ export interface CafeVisit {
   price?: number           // 円
   photoDataUrl?: string    // 写真（base64 JPEG）
   note?: string
+  /**
+   * 豆の推定（ホームの「飲んだ感想を残す」→「お店で飲んだ」で付く）。自分で入れた beanOrigin とは混ぜない。
+   * beanOrigin があればそちらが優先で、推定は使わない。推定は「豆の好み」にだけ効き、パスポートには押さない
+   */
+  estimate?: CafeEstimate
   createdAt: string
+}
+
+/** お店の一杯の豆の推定（`src/components/cafe/drinkEstimate.ts`） */
+export interface CafeEstimate {
+  /** 産地（国の表記。ブレンドは複数） */
+  origins: string[]
+  roastLevel?: RoastLevel
+  /** history＝同じ店×ドリンクの自分の過去記録から / chain＝同梱の定番一覧から */
+  source: 'history' | 'chain'
 }
 
 // ─── CaffeineIntake（コーヒー以外のカフェイン飲料の摂取ログ） ─────────────────

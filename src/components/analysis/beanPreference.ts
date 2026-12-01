@@ -1,6 +1,7 @@
 import type { Bean, Brew, CafeVisit, RoastLevel } from '../../db'
 import { COFFEE_COUNTRIES, CONTINENTS, beanOrigins, countsForTaste } from '../../db'
 import { toCountry } from '../passport/passportStats'
+import { visitOrigins } from '../cafe/drinkEstimate'
 
 // 「豆の好み」＝星と豆の情報だけで作る好みの集計（カッピング不要）。
 //
@@ -10,7 +11,8 @@ import { toCountry } from '../passport/passportStats'
 //
 // 方針:
 //  - 対象は星のある記録だけ。「不明」（何を飲んだか分からない感想）は入れない（countsForTaste）
-//  - カフェ記録は産地しか持たないので、地域と国だけに数える
+//  - カフェ記録は産地しか持たないので、地域と国だけに数える。産地が無ければ「お店の一杯」の推定（estimate）を使い、
+//    推定に焙煎度があれば焙煎度にも数える（自分で入れた産地があれば推定は使わない）
 //  - ブレンドは構成するすべての国に数える（産地パスポートと同じ扱い。同じ記録で同じ地域を二重に数えない）
 //  - ドリップバッグの「銘柄」は焙煎度・精製を実質持たない（追加フォームの既定値が入るだけ）ので、地域と国だけに数える
 //  - 母数の小さい平均は誤解を招くので、MIN_COUNT 杯未満の項目は平均を出さない（null）
@@ -119,7 +121,9 @@ export function calcBeanPreference(brews: Brew[], visits: CafeVisit[], beans: Be
     const rating = v.rating ?? 0
     if (rating <= 0) continue
     total++
-    addOrigins(v.beanOrigin ? [v.beanOrigin] : [], rating)
+    addOrigins(visitOrigins(v), rating)
+    const estRoast = !v.beanOrigin?.trim() ? v.estimate?.roastLevel : undefined
+    if (estRoast && ROAST_ORDER.includes(estRoast)) roasts.add(estRoast, rating)
     addFlavors(v.flavors, rating)
   }
 

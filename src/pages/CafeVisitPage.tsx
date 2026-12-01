@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
-import type { CafeVisit, CafeDrinkType, CafeDrinkSize, CuppingScores } from '../db'
+import type { CafeVisit, CafeDrinkType, CafeDrinkSize, CafeEstimate, CuppingScores } from '../db'
 import {
   getAllCafeVisits, getCafeVisit, putCafeVisit, getAllBrews,
   newId, nowISO,
@@ -17,6 +17,7 @@ import { useToast } from '../components/Toast'
 import { CameraIcon, CafeIcon, ClockIcon } from '../components/icons'
 import OriginInput from '../components/OriginInput'
 import { CAFE_CHAINS } from '../db/cafes'
+import { formatEstimate } from '../components/cafe/drinkEstimate'
 
 const DRINK_TYPES = Object.keys(CAFE_DRINK_TYPE_LABELS) as CafeDrinkType[]
 const DRINK_SIZES = Object.keys(CAFE_DRINK_SIZE_LABELS) as CafeDrinkSize[]
@@ -110,6 +111,8 @@ export default function CafeVisitPage() {
   const [drinkType,      setDrinkType]      = useState<CafeDrinkType | undefined>()
   const [size,           setSize]           = useState<CafeDrinkSize | undefined>()
   const [beanOrigin,     setBeanOrigin]     = useState('')
+  // ホームの「お店で飲んだ」で付いた豆の推定（編集時だけ）。産地を入れればそちらが優先される
+  const [estimate,       setEstimate]       = useState<CafeEstimate | undefined>()
   const [rating,         setRating]         = useState(0)
   const [flavors,        setFlavors]        = useState<string[]>([])
   const [decaf,          setDecaf]          = useState(false)
@@ -161,6 +164,7 @@ export default function CafeVisitPage() {
       setDrinkType(v.drinkType)
       setSize(v.size)
       setBeanOrigin(v.beanOrigin ?? '')
+      setEstimate(v.estimate)
       setRating(v.rating ?? 0)
       setFlavors(v.flavors)
       setDecaf(v.decaf ?? false)
@@ -219,6 +223,7 @@ export default function CafeVisitPage() {
       cupping,
       cuppingAverage: calcCuppingAverage(cupping),
       caffeineAmount: estimateCafeCaffeine(drinkType, size, decaf),
+      estimate,
       price,
       photoDataUrl,
       note:           note.trim() || undefined,
@@ -227,7 +232,13 @@ export default function CafeVisitPage() {
     try {
       if (isEdit) {
         const existing = await getCafeVisit(editId!)
-        if (existing) await withSaveTimeout(putCafeVisit({ ...existing, ...fields }))
+        // 種類が未選択（「お店で飲んだ」で残した一杯など）なら、残したときのカフェインを保つ
+        if (existing) {
+          await withSaveTimeout(putCafeVisit({
+            ...existing, ...fields,
+            caffeineAmount: fields.caffeineAmount ?? existing.caffeineAmount,
+          }))
+        }
         setSaving(false)
         navigate(`/cafe/${editId}`, { replace: true })
         showToast('変更を保存しました', { type: 'success' })
@@ -431,6 +442,21 @@ export default function CafeVisitPage() {
                 variant="bare"
                 recentOrigins={pastVisits.map(v => v.beanOrigin).filter((o): o is string => Boolean(o))}
               />
+              {estimate && !beanOrigin.trim() && (
+                <div className="mt-2 flex items-center gap-2">
+                  <p className="flex-1 text-[11px] text-[#A8916F] leading-relaxed">
+                    <span className="mr-1 px-1.5 py-0.5 rounded bg-[#3e3020] text-[10px] text-[#CE9C68] font-semibold">推定</span>
+                    {formatEstimate(estimate)}（産地を入れるとそちらを使います）
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => setEstimate(undefined)}
+                    className="min-h-11 px-2 text-xs text-[#CE9C68] shrink-0 active:opacity-70"
+                  >
+                    推定を外す
+                  </button>
+                </div>
+              )}
             </div>
 
             {/* 価格 */}
