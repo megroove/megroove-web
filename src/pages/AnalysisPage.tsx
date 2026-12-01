@@ -3,8 +3,10 @@ import { useNavigate } from 'react-router-dom'
 import type { Brew, Bean, CafeVisit } from '../db'
 import {
   getAllBrews, getAllBeans, getAllCafeVisits,
-  formatBrewDateShort, formatSecToMmSs, ROAST_LEVEL_LABELS, beanOrigins,
+  formatBrewDateShort, formatSecToMmSs, ROAST_LEVEL_LABELS, beanOrigins, isTastingOnly,
 } from '../db'
+import BeanPreferenceCard from '../components/analysis/BeanPreferenceCard'
+import { calcBeanPreference } from '../components/analysis/beanPreference'
 import RadarChart from '../components/analysis/RadarChart'
 import AffiliatePicks from '../components/analysis/AffiliatePicks'
 import { MONETIZATION, pickAffiliateItems, preferenceTags } from '../components/monetization'
@@ -161,13 +163,19 @@ export default function AnalysisPage() {
   const bestConditions = useMemo(() => calcBestConditions(brews), [brews])
   // ゴールデンレシピ = 生涯ベストの一杯（★4以上が3杯以上あるときのみ）
   // bestConditions ≠ null なら ★4以上が3杯以上あるので、rankBrews の先頭は必ず ★4以上
+  // 感想だけの記録は条件を持たないので、レシピの候補から外す（calcBestConditions と同じ母集団にそろえる）
   const goldenBrew = useMemo(
-    () => (bestConditions ? rankBrews(brews)[0] : null),
+    () => (bestConditions ? rankBrews(brews.filter(b => !isTastingOnly(b)))[0] : null),
     [brews, bestConditions],
   )
   const highRatedCount = useMemo(
-    () => brews.filter(b => (b.rating ?? 0) >= 4).length,
+    () => brews.filter(b => (b.rating ?? 0) >= 4 && !isTastingOnly(b)).length,
     [brews],
+  )
+  // 豆の好み（星と豆の情報だけ。カッピング不要）
+  const beanPref = useMemo(
+    () => calcBeanPreference(brews, visits, [...beanMap.values()]),
+    [brews, visits, beanMap],
   )
   const trend          = useMemo(() => calcMonthlyTrend(brews, visits, trendMonths), [brews, visits, trendMonths])
   const hasTrendData   = useMemo(() => trend.some(m => m.cups > 0), [trend])
@@ -222,6 +230,9 @@ export default function AnalysisPage() {
           データの読み込みに失敗しました。ブラウザを再読み込みしてください。
         </div>
       )}
+
+      {/* 豆の好み（星と豆の情報だけで作る。感想だけ記録する人にも最初に結果が見えるよう先頭に置く） */}
+      <BeanPreferenceCard pref={beanPref} />
 
       {/* 好みのレーダーチャート（好みプロファイル）。以前＝A面（点線）／最近＝B面（実線） */}
       <section className="bg-[#2E2018] rounded-xl p-5 flex flex-col items-center gap-4">
