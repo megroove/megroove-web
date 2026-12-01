@@ -2,7 +2,7 @@ import { useId } from 'react'
 
 // ホームの主役となるターンテーブル。
 // 抽出中画面の `Turntable` とは役割が違う（あちらは計測中に回る実用UI、こちらは静止した「置かれた盤」）ため、
-// 共通化せず専用に描く。ここでは**回さない**（回すのは段階4の演出だけ）。
+// 共通化せず専用に描く。**回すのは「再生」の演出の間だけ**（段階4）。ふだんは針を上げて盤を置いておく。
 // タップすると「レコード箱」が開く（2026-12 段階3）。乗っているレコードの名前はレーベルに印字する。
 //
 // 盤の色は Megroove 既定の黒で固定する。色を選べるのは抽出中と保存演出だけ（CLAUDE.md §9）。
@@ -40,9 +40,21 @@ interface Props {
   /** 渡すと盤がボタンになる（レコード箱を開く） */
   onTap?: () => void
   tapLabel?: string
+  /** 盤に乗っているレコードの識別子。変わると盤を描き直す（settle のときは「乗せる」演出が走る） */
+  discKey?: string
+  /** 箱から選んだ直後だけ true:「乗せる」演出（少し上から降りて止まる） */
+  settle?: boolean
+  /** 「再生」の演出中: 針が盤に降り、盤が回り始める（回すのはこの間だけ） */
+  playing?: boolean
 }
 
-export default function HomeTurntable({ armLifted = false, caption, label, onTap, tapLabel }: Props) {
+// 盤の中心・アームの支点を軸に回す（SVG の要素は既定だと左上が原点になるため）
+const DISC_ORIGIN: React.CSSProperties = { transformBox: 'view-box', transformOrigin: `${DISC_CX}px ${DISC_CY}px` }
+const ARM_ORIGIN: React.CSSProperties = { transformBox: 'view-box', transformOrigin: `${PIVOT_X}px ${PIVOT_Y}px` }
+
+export default function HomeTurntable({
+  armLifted = false, caption, label, onTap, tapLabel, discKey, settle = false, playing = false,
+}: Props) {
   const id = useId()
   const grooveMaskId = `${id}-groove`
   const glowId = `${id}-glow`
@@ -75,8 +87,10 @@ export default function HomeTurntable({ armLifted = false, caption, label, onTap
 
         <circle cx={DISC_CX} cy={DISC_CY} r={DISC_R + 34} fill={`url(#${glowId})`} />
 
-        {/* 盤 */}
+        {/* 盤（乗せる演出はこの単位で。盤面の光は回さない＝回るのは写真・溝・レーベルだけ §9） */}
+        <g key={discKey} className={settle ? 'record-settle' : undefined} style={DISC_ORIGIN}>
         <circle cx={DISC_CX} cy={DISC_CY} r={DISC_R} fill={`url(#${discId})`} />
+        <g className={playing ? 'record-spin' : undefined} style={DISC_ORIGIN}>
 
         {/* 写真のレコード: 溝のある面（レーベルの外〜縁）に記録時の写真（無ければ豆の写真）を敷き、
             暗い膜で盤らしい落ち着きを足してから、溝を薄く重ねる。レーベルは色も文字も変えない（§9 のコントラスト） */}
@@ -166,9 +180,15 @@ export default function HomeTurntable({ armLifted = false, caption, label, onTap
         )}
         {/* スピンドル穴 */}
         <circle cx={DISC_CX} cy={DISC_CY + 30} r={4} fill="#140b07" />
+        </g>
+        </g>
 
-        {/* トーンアーム。針を上げているときは支点を軸に外へ逃がす */}
-        <g transform={armLifted ? `rotate(-15 ${PIVOT_X} ${PIVOT_Y})` : undefined}>
+        {/* トーンアーム。針を上げているときは支点を軸に外へ逃がす。再生の演出では外から盤へ降ろす */}
+        <g
+          transform={!playing && armLifted ? `rotate(-15 ${PIVOT_X} ${PIVOT_Y})` : undefined}
+          className={playing ? 'arm-lower' : undefined}
+          style={playing ? ARM_ORIGIN : undefined}
+        >
           <line
             x1={PIVOT_X}
             y1={PIVOT_Y}

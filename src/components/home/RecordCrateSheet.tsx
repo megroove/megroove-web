@@ -1,9 +1,15 @@
+import { useEffect, useRef, useState } from 'react'
 import type { Crate, CrateRecord } from './crate'
+import { prefersReducedMotion } from '../motion'
 import { crateIsEmpty } from './crate'
 import { jacketColor } from '../library/jacketColor'
 
 // 「レコード箱」— 盤をタップすると開く。いつもの／ベストの一杯／レシピ／過去の名盤 からジャケットで選び、盤に乗せる。
-// 選ぶだけでは何も保存しない（再生・すぐ記録は盤の下のボタンで）。演出は段階4で足す。
+// 選ぶだけでは何も保存しない（再生・すぐ記録は盤の下のボタンで）。
+// 選ぶとスリーブから盤が右へ滑り出て（抜く・約0.3秒）、それから箱を閉じる。ホームの盤で「乗せる」が続く。
+
+/** 抜く演出の長さ（index.css ではなくここで transition を持つ） */
+const PULL_MS = 320
 
 interface Props {
   crate: Crate
@@ -14,7 +20,9 @@ interface Props {
   onClose: () => void
 }
 
-function Jacket({ r, selected, onPick }: { r: CrateRecord; selected: boolean; onPick: () => void }) {
+function Jacket({ r, selected, pulling, onPick }: {
+  r: CrateRecord; selected: boolean; pulling: boolean; onPick: () => void
+}) {
   const bean = r.preset.bean
   const color = jacketColor(bean?.origin || bean?.name || r.title, bean?.roastLevel)
   return (
@@ -22,11 +30,28 @@ function Jacket({ r, selected, onPick }: { r: CrateRecord; selected: boolean; on
       type="button"
       onClick={onPick}
       aria-pressed={selected}
-      className="w-28 shrink-0 text-left active:opacity-80"
+      className="w-28 shrink-0 text-left active:opacity-80 relative"
+      // 抜いている盤を隣のジャケットより手前に出す
+      style={pulling ? { zIndex: 20 } : undefined}
     >
+      <span className="relative block w-28 h-28">
+      {/* スリーブの中の盤（ふだんは隠れている） */}
       <span
-        className={`relative block w-28 h-28 rounded-lg overflow-hidden ${selected ? 'ring-2 ring-[#CE9C68] ring-offset-2 ring-offset-[#2E2018]' : ''}`}
-        style={{ background: color.bg }}
+        aria-hidden
+        className="absolute inset-1 rounded-full"
+        style={{
+          background: 'radial-gradient(circle, #993C1D 0 27%, #0c0907 28% 31%, #2b2320 32%, #0c0907 34% 52%, #2b2320 53%, #0c0907 55% 75%, #2b2320 76%, #0c0907 78%)',
+          transform: pulling ? 'translateX(48%) rotate(40deg)' : 'translateX(0)',
+          transition: `transform ${PULL_MS}ms ease-out`,
+        }}
+      />
+      <span
+        className={`absolute inset-0 block rounded-lg overflow-hidden ${selected ? 'ring-2 ring-[#CE9C68] ring-offset-2 ring-offset-[#2E2018]' : ''}`}
+        style={{
+          background: color.bg,
+          transform: pulling ? 'translateX(-6%)' : undefined,
+          transition: `transform ${PULL_MS}ms ease-out`,
+        }}
       >
         {r.photoUrl && (
           <img src={r.photoUrl} alt="" className="absolute inset-0 w-full h-full object-cover" />
@@ -42,16 +67,18 @@ function Jacket({ r, selected, onPick }: { r: CrateRecord; selected: boolean; on
           </span>
         )}
       </span>
+      </span>
       <span className="block mt-1.5 text-[11px] text-[#A8916F] leading-snug line-clamp-2">{r.subtitle}</span>
     </button>
   )
 }
 
-function Row({ title, note, records, selectedKey, onPick, tail }: {
+function Row({ title, note, records, selectedKey, pullingKey, onPick, tail }: {
   title: string
   note?: string
   records: CrateRecord[]
   selectedKey?: string
+  pullingKey?: string
   onPick: (r: CrateRecord) => void
   tail?: React.ReactNode
 }) {
@@ -64,7 +91,7 @@ function Row({ title, note, records, selectedKey, onPick, tail }: {
       </div>
       <div className="-mx-5 px-5 flex gap-3 overflow-x-auto pb-1">
         {records.map(r => (
-          <Jacket key={r.key} r={r} selected={r.key === selectedKey} onPick={() => onPick(r)} />
+          <Jacket key={r.key} r={r} selected={r.key === selectedKey} pulling={r.key === pullingKey} onPick={() => onPick(r)} />
         ))}
         {tail}
       </div>
@@ -74,6 +101,17 @@ function Row({ title, note, records, selectedKey, onPick, tail }: {
 
 export default function RecordCrateSheet({ crate, selectedKey, onPick, onLibrary, onStartBlank, onClose }: Props) {
   const empty = crateIsEmpty(crate)
+  const [pullingKey, setPullingKey] = useState<string | undefined>()
+  const timer = useRef<number | undefined>(undefined)
+  useEffect(() => () => window.clearTimeout(timer.current), [])
+
+  // 抜く → 閉じる。連打しても1枚だけ
+  const pick = (r: CrateRecord) => {
+    if (pullingKey) return
+    if (prefersReducedMotion()) { onPick(r); return }
+    setPullingKey(r.key)
+    timer.current = window.setTimeout(() => onPick(r), PULL_MS)
+  }
   return (
     <div className="fixed inset-0 bg-black/70 flex items-end justify-center z-50" onClick={onClose}>
       <div
@@ -111,16 +149,17 @@ export default function RecordCrateSheet({ crate, selectedKey, onPick, onLibrary
           </div>
         ) : (
           <>
-            <Row title="いつもの" records={crate.usual} selectedKey={selectedKey} onPick={onPick} />
+            <Row title="いつもの" records={crate.usual} selectedKey={selectedKey} pullingKey={pullingKey} onPick={pick} />
             <Row title="ベストの一杯" note="いちばん星の高い一杯" records={crate.best ? [crate.best] : []}
-              selectedKey={selectedKey} onPick={onPick} />
-            <Row title="レシピ" records={crate.recipes} selectedKey={selectedKey} onPick={onPick} />
+              selectedKey={selectedKey} pullingKey={pullingKey} onPick={pick} />
+            <Row title="レシピ" records={crate.recipes} selectedKey={selectedKey} pullingKey={pullingKey} onPick={pick} />
             <Row
               title="過去の名盤"
               note="★4以上"
               records={crate.past}
               selectedKey={selectedKey}
-              onPick={onPick}
+              pullingKey={pullingKey}
+              onPick={pick}
               tail={(
                 <button
                   type="button"

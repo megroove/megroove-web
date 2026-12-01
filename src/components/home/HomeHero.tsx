@@ -9,6 +9,10 @@ interface Props {
   /** 盤に乗っているレコード（既定は「前回と同じ」）。条件のある記録が無ければ undefined */
   record?: CrateRecord
   onOpenCrate: () => void
+  /** 箱から選んだ直後（盤に「乗せる」演出を走らせる） */
+  justSet?: boolean
+  /** 「再生」の演出中（針を落とし、盤が回り始める） */
+  playing?: boolean
   /** 再生＝準備の画面（Side A）を条件入りで開く */
   onPlay: () => void
   /** この条件ですぐ記録（いつもの一杯のシート） */
@@ -23,10 +27,11 @@ interface Props {
 
 // ホームの主役。盤（ターンテーブル）を大きく置き、「飲んだ感想を残す」を主CTAにする。
 // 盤は**レコード箱の入口**（2026-12 段階3）: タップで箱を開き、選んだレコードを盤に乗せて「再生」か「すぐ記録」。
-// 開いた時点で「前回と同じ」が乗っている（§2 前回値で埋まっている）。盤は回さない（回すのは段階4の演出だけ）。
+// 開いた時点で「前回と同じ」が乗っている（§2 前回値で埋まっている）。ふだんは針を上げて置いておき、
+// 「再生」で針を落として回し始めてから準備の画面へ（段階4。約0.9秒・タップで飛ばせる）。
 // 「淹れる」ボタンと「いつもの一杯」ピルは盤に吸収した（再生＝淹れる／すぐ記録＝いつもの一杯）。
 export default function HomeHero({
-  greeting, hasRecords, record, onOpenCrate, onPlay, onQuick, onStartBlank, onCafe, onTaste, onSettings,
+  greeting, hasRecords, record, onOpenCrate, justSet = false, playing = false, onPlay, onQuick, onStartBlank, onCafe, onTaste, onSettings,
 }: Props) {
   return (
     <div className="flex flex-col gap-4">
@@ -46,9 +51,12 @@ export default function HomeHero({
       {/* 盤（デッキごと1枚の面）。タップでレコード箱 */}
       <div className="space-y-2">
         <HomeTurntable
-          armLifted={!hasRecords}
+          armLifted={!hasRecords || !!record}
+          discKey={record?.key}
+          settle={justSet}
+          playing={playing}
           label={record ? { title: record.title, photoUrl: record.photoUrl } : undefined}
-          onTap={onOpenCrate}
+          onTap={playing ? undefined : onOpenCrate}
           tapLabel="レコード箱を開いて、今日の一杯を選ぶ"
           caption={record ? (
             <span className="flex items-baseline justify-between gap-2">

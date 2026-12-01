@@ -8,6 +8,7 @@ import SaveAnimation from '../components/brew/SaveAnimation'
 import QuickBrewSheet from '../components/brew/QuickBrewSheet'
 import TastingSheet from '../components/home/TastingSheet'
 import RecordCrateSheet from '../components/home/RecordCrateSheet'
+import { prefersReducedMotion } from '../components/motion'
 import { buildCrate, type Crate, type CrateRecord, type CratePlay } from '../components/home/crate'
 import { toTastingBrew, toTastingVisit, type TastingInput } from '../components/home/tastingRecord'
 import HomeHero from '../components/home/HomeHero'
@@ -72,6 +73,11 @@ export default function HomePage() {
   const [crate, setCrate] = useState<Crate>({ usual: [], recipes: [], past: [] })
   const [recordKey, setRecordKey] = useState<string | undefined>()
   const [showCrate, setShowCrate] = useState(false)
+  // 段階4の演出: 箱から選んだ直後（乗せる）／再生中（針を落とす→準備の画面へ）
+  const [justSet, setJustSet] = useState(false)
+  const [playing, setPlaying] = useState(false)
+  const playRef = useRef<{ timer?: number; target?: CratePlay }>({})
+  useEffect(() => () => window.clearTimeout(playRef.current.timer), [])
   const [quickSaving, setQuickSaving] = useState(false)
   const [showQuickAnim, setShowQuickAnim] = useState(false)
   const [quickSavedRated, setQuickSavedRated] = useState(true) // 演出の出し分け（星ありはフル）
@@ -433,6 +439,22 @@ export default function HomePage() {
   const allRecords = [...crate.usual, ...(crate.best ? [crate.best] : []), ...crate.recipes, ...crate.past]
   const record = allRecords.find(r => r.key === recordKey) ?? crate.usual[0]
   const play = (p: CratePlay) => navigate('/brew', { state: p })
+  // 再生: 針を落とし（約0.5秒）、回り始めたところ（約0.9秒）で準備の画面へ。タップで飛ばせる・動きを減らす設定なら即座に
+  const PLAY_MS = 900
+  const startPlay = () => {
+    if (!record || playing) return
+    if (prefersReducedMotion()) { play(record.play); return }
+    playRef.current.target = record.play
+    setPlaying(true)
+    playRef.current.timer = window.setTimeout(() => play(record.play), PLAY_MS)
+  }
+  const skipPlay = () => {
+    const target = playRef.current.target
+    if (!target) return
+    window.clearTimeout(playRef.current.timer)
+    playRef.current.target = undefined
+    play(target)
+  }
 
   return (
     <div className="flex flex-col flex-1 px-4 py-5 gap-4 overflow-y-auto">
@@ -448,7 +470,9 @@ export default function HomePage() {
         hasRecords={hasRecords}
         record={record}
         onOpenCrate={() => setShowCrate(true)}
-        onPlay={() => record && play(record.play)}
+        justSet={justSet}
+        playing={playing}
+        onPlay={startPlay}
         onQuick={() => setShowQuickSheet(true)}
         onStartBlank={() => navigate('/brew')}
         onCafe={() => navigate('/cafe')}
@@ -632,12 +656,23 @@ export default function HomePage() {
         />
       )}
 
+      {/* 再生の演出中は全面をタップで飛ばせる（待たせない） */}
+      {playing && (
+        <button
+          type="button"
+          aria-label="演出を飛ばして準備の画面へ"
+          onClick={skipPlay}
+          className="fixed inset-0 z-40 cursor-default"
+          style={{ transform: 'none' }}
+        />
+      )}
+
       {/* ─── レコード箱 ─── */}
       {showCrate && (
         <RecordCrateSheet
           crate={crate}
           selectedKey={record?.key}
-          onPick={(r: CrateRecord) => { setRecordKey(r.key); setShowCrate(false) }}
+          onPick={(r: CrateRecord) => { setRecordKey(r.key); setJustSet(true); setShowCrate(false) }}
           onLibrary={() => { setShowCrate(false); navigate('/library') }}
           onStartBlank={() => { setShowCrate(false); navigate('/brew') }}
           onClose={() => setShowCrate(false)}
