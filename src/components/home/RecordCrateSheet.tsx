@@ -28,8 +28,8 @@ function Jacket({ r, selected, onPick }: { r: CrateRecord; selected: boolean; on
         className={`relative block w-28 h-28 rounded-lg overflow-hidden ${selected ? 'ring-2 ring-[#CE9C68] ring-offset-2 ring-offset-[#2E2018]' : ''}`}
         style={{ background: color.bg }}
       >
-        {bean?.photoDataUrl && (
-          <img src={bean.photoDataUrl} alt="" className="absolute inset-0 w-full h-full object-cover" />
+        {r.photoUrl && (
+          <img src={r.photoUrl} alt="" className="absolute inset-0 w-full h-full object-cover" />
         )}
         <span className="absolute inset-x-0 bottom-0 p-2 bg-gradient-to-t from-black/70 to-transparent">
           <span className="block text-[13px] font-semibold leading-tight line-clamp-2" style={{ color: color.text }}>

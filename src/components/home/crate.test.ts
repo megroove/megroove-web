@@ -70,6 +70,19 @@ describe('buildCrate', () => {
     })
   })
 
+  it('写真は記録時の写真が先、無ければ豆の写真（レシピは豆の写真）', () => {
+    const withPhoto = [bean('old', { photoDataUrl: 'data:bean' })]
+    const c = buildCrate(
+      [brew(1, { rating: 5, photoDataUrl: 'data:brew' }), brew(2, { rating: 4 })],
+      [recipe('r', '朝')], withPhoto,
+    )
+    expect(c.best?.photoUrl).toBe('data:brew')
+    expect(c.usual[0].photoUrl).toBe('data:bean')
+    expect(c.recipes[0].photoUrl).toBe('data:bean')
+    expect(c.usual[0].beanName).toBe('old')
+    expect(c.usual[0].amounts).toBe('15g / 240g')
+  })
+
   it('レシピは最近使った順 → 未使用は名前順', () => {
     const c = buildCrate(
       [brew(1, { recipeId: 'b' }), brew(2, { recipeId: 'c' })],

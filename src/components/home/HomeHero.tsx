@@ -47,13 +47,17 @@ export default function HomeHero({
       <div className="space-y-2">
         <HomeTurntable
           armLifted={!hasRecords}
-          recordTitle={record?.title}
+          label={record ? { photoUrl: record.photoUrl, name: record.beanName, amounts: record.amounts } : undefined}
           onTap={onOpenCrate}
           tapLabel="レコード箱を開いて、今日の一杯を選ぶ"
           caption={record ? (
             <span className="flex items-baseline justify-between gap-2">
-              <span className="truncate">{record.subtitle}</span>
-              <span className="shrink-0 text-[#CE9C68]">盤をタップして選ぶ</span>
+              {/* レーベルに豆と分量が載るので、下は「何のレコードか」。写真のレーベルのときは豆と分量もここに */}
+              <span className="truncate">
+                <span className="text-[#F7EFE6]">{record.title}</span>
+                {record.photoUrl && record.subtitle ? ` · ${record.subtitle}` : ''}
+              </span>
+              <span className="shrink-0 text-[#CE9C68]">タップで選ぶ</span>
             </span>
           ) : hasRecords ? '盤をタップしてレコード箱を開く' : 'まずは一杯、記録してみましょう'}
         />

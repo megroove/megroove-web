@@ -35,15 +35,16 @@ interface Props {
   armLifted?: boolean
   /** 盤の下に置く一言 */
   caption?: React.ReactNode
-  /** 盤に乗っているレコードの名前（レーベルに印字）。無ければアプリ名だけ */
-  recordTitle?: string
+  /** 盤に乗っているレコードのレーベル。写真があれば写真、無ければ豆名と分量を印字。無ければアプリ名 */
+  label?: { photoUrl?: string; name: string; amounts?: string }
   /** 渡すと盤がボタンになる（レコード箱を開く） */
   onTap?: () => void
   tapLabel?: string
 }
 
-export default function HomeTurntable({ armLifted = false, caption, recordTitle, onTap, tapLabel }: Props) {
+export default function HomeTurntable({ armLifted = false, caption, label, onTap, tapLabel }: Props) {
   const id = useId()
+  const labelClipId = `${id}-label`
   const glowId = `${id}-glow`
   const discId = `${id}-disc`
 
@@ -94,20 +95,39 @@ export default function HomeTurntable({ armLifted = false, caption, recordTitle,
             ヘッダーに見出しを置かなくて済むぶん、盤が上がり、下の情報が見えるようになる */}
         <circle cx={DISC_CX} cy={DISC_CY} r={54} fill="#9E4023" />
         <circle cx={DISC_CX} cy={DISC_CY} r={54} fill="none" stroke="#B0522F" strokeWidth="1" />
-        {recordTitle ? (
+        {label?.photoUrl ? (
+          // 写真のレーベル（ライブラリのジャケットと同じ写真）。文字は載せない＝写真の上の文字の読みにくさを持ち込まない
           <>
-            <text x={DISC_CX} y={DISC_CY - 22} textAnchor="middle" fill="#F7EFE6" fontSize="8"
+            <clipPath id={labelClipId}>
+              <circle cx={DISC_CX} cy={DISC_CY} r={54} />
+            </clipPath>
+            <image
+              href={label.photoUrl}
+              x={DISC_CX - 54}
+              y={DISC_CY - 54}
+              width={108}
+              height={108}
+              preserveAspectRatio="xMidYMid slice"
+              clipPath={`url(#${labelClipId})`}
+            />
+            <circle cx={DISC_CX} cy={DISC_CY} r={54} fill="none" stroke="#B0522F" strokeWidth="1.5" />
+          </>
+        ) : label ? (
+          <>
+            <text x={DISC_CX} y={DISC_CY - 24} textAnchor="middle" fill="#F7EFE6" fontSize="8"
               fontFamily="system-ui" fontWeight="700" opacity="0.8" letterSpacing="0.6">
               Megroove
             </text>
-            <text x={DISC_CX} y={DISC_CY + 2} textAnchor="middle" fill="#F7EFE6" fontSize="13"
+            <text x={DISC_CX} y={DISC_CY + 1} textAnchor="middle" fill="#F7EFE6" fontSize="13"
               fontFamily="system-ui" fontWeight="700">
-              {fitLabel(recordTitle)}
+              {fitLabel(label.name)}
             </text>
-            <text x={DISC_CX} y={DISC_CY + 16} textAnchor="middle" fill="#F7EFE6" fontSize="6.5"
-              fontFamily="system-ui" opacity="0.72" letterSpacing="1.6">
-              SIDE A
-            </text>
+            {label.amounts && (
+              <text x={DISC_CX} y={DISC_CY + 17} textAnchor="middle" fill="#F7EFE6" fontSize="9"
+                fontFamily="system-ui" opacity="0.85">
+                {label.amounts}
+              </text>
+            )}
           </>
         ) : (
           <>

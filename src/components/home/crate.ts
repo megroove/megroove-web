@@ -18,6 +18,11 @@ export interface CrateRecord {
   title: string
   /** 何の一杯か（豆名・粉量/湯量） */
   subtitle: string
+  /** 盤のレーベルに印字する豆名と分量（写真が無いとき） */
+  beanName: string
+  amounts: string
+  /** ジャケットとレーベルの写真。ライブラリと同じく**記録時の写真が先**、無ければ豆の写真 */
+  photoUrl?: string
   /** 「すぐ記録」に渡すプリセット（豆は今の袋に付け替え済み） */
   preset: QuickPreset
   /** 「再生」の行き先（/brew の state） */
@@ -55,6 +60,9 @@ function fromBrew(key: string, title: string, brew: Brew, beans: Bean[]): CrateR
   return {
     key, title,
     subtitle: subtitleOf(bean, brew),
+    beanName: beanLabel(bean, brew),
+    amounts: amounts(brew),
+    photoUrl: brew.photoDataUrl ?? bean?.photoDataUrl,
     preset: { id: key, name: title, brew, beanId, bean },
     play: { fromBrewId: brew.id },
   }
