@@ -13,7 +13,7 @@ import {
   DRIP_BAG_DOSE_G, BREW_METHOD_LABELS, formatSecToMmSs,
   BREW_BLOCK_SIDE, BREW_SIDE_LABELS, BREW_SIDE_SUBTITLES, calcRecentMusic,
   withSaveTimeout, saveErrorMessage, beanOrigins, currentBagId, resolvePourCount,
-  crossedEmpty, formatBrewGuide, brewGuideHasNumbers,
+  crossedEmpty, formatBrewGuide, brewGuideHasNumbers, lastConditionBrew,
 } from '../db'
 import type { BrewDraft } from '../db'
 import StarRating from '../components/brew/StarRating'
@@ -268,7 +268,8 @@ export default function BrewPage() {
             setDraftRestored(true)
             showToast('入力中だった内容を復元しました', { type: 'success' })
           } else {
-            const last = brews.at(-1)
+            // 感想だけの記録（条件なし）は飛ばす。拾うと粉量・湯量が空で始まる
+            const last = lastConditionBrew(brews)
             if (last) fillFromBrew(last, false, bs)
           }
           // 初期化完了。以後の変更を自動保存の対象にする

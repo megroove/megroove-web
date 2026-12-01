@@ -1,4 +1,5 @@
 import type { Bean, Brew, CafeVisit, CuppingScores, RoastLevel } from '../../db'
+import { countsForTaste } from '../../db'
 import { toCountry } from '../passport/passportStats'
 import type { RadarScores } from './RadarChart'
 import { SCORE_KEYS, type ScoreKey } from './stats'
@@ -44,7 +45,7 @@ export function collectTasteSamples(brews: Brew[], visits: CafeVisit[], beans: B
   const beanById = new Map(beans.map(b => [b.id, b]))
   const samples: TasteSample[] = []
   for (const b of brews) {
-    if (!((b.rating ?? 0) > 0) || !hasCupping(b.cupping)) continue
+    if (!((b.rating ?? 0) > 0) || !hasCupping(b.cupping) || !countsForTaste(b)) continue
     const bean = b.beanId ? beanById.get(b.beanId) : undefined
     samples.push({
       at: Date.parse(b.brewedAt),

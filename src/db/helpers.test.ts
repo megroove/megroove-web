@@ -13,6 +13,12 @@ import {
   calcRecentMusic,
   calcRecentWater,
   isBlendBean,
+  isTastingOnly,
+  isUnknownCoffee,
+  countsForTaste,
+  lastConditionBrew,
+  brewDisplayName,
+  estimateTastingCaffeine,
   calcResidualCaffeine,
   loadBrewLayout,
   clampTweakValue,
@@ -463,5 +469,42 @@ describe('calcRecentWater', () => {
       { brewedAt: '2026-11-05' },
     ]
     expect(calcRecentWater(brews)).toEqual(['◯◯の天然水', '△△ウォーター'])
+  })
+})
+
+// ─── 感想だけの記録（ホームの「飲んだ感想を残す」） ───────────────────────────
+describe('感想だけの記録', () => {
+  it('感想だけ・不明・分析に入れるかを判定する', () => {
+    const normal = { beanId: 'b1' }
+    const tasting = { entry: 'tasting' as const, beanId: 'b1' }
+    const unknown = { entry: 'tasting' as const }
+    expect([isTastingOnly(normal), isTastingOnly(tasting), isTastingOnly(unknown)]).toEqual([false, true, true])
+    expect([isUnknownCoffee(normal), isUnknownCoffee(tasting), isUnknownCoffee(unknown)]).toEqual([false, false, true])
+    // 豆が分かる感想は傾向に入れ、不明だけを外す
+    expect([countsForTaste(normal), countsForTaste(tasting), countsForTaste(unknown)]).toEqual([true, true, false])
+    // ドリップバッグの銘柄なし（条件はある記録）は不明ではない
+    expect(isUnknownCoffee({ beanId: undefined })).toBe(false)
+  })
+
+  // 本題: 直近が感想だけだと、次に淹れるとき条件が空で始まってしまう
+  it('前回値は感想だけの記録を飛ばして選ぶ', () => {
+    const a = { id: 'a', beanId: 'b1' }
+    const t = { id: 't', entry: 'tasting' as const, beanId: 'b1' }
+    const u = { id: 'u', entry: 'tasting' as const }
+    expect(lastConditionBrew([a, t, u])?.id).toBe('a')
+    expect(lastConditionBrew([t, u])).toBeUndefined()
+    expect(lastConditionBrew([])).toBeUndefined()
+  })
+
+  it('表示名: 豆名 → 銘柄不明 → 銘柄なし → ホームブリュー', () => {
+    expect(brewDisplayName({ entry: 'tasting' }, { name: 'イルガチェフェ' })).toBe('イルガチェフェ')
+    expect(brewDisplayName({ entry: 'tasting' }, undefined)).toBe('銘柄不明')
+    expect(brewDisplayName({ method: 'drip_bag' }, undefined)).toBe('銘柄なし')
+    expect(brewDisplayName({}, undefined)).toBe('ホームブリュー')
+  })
+
+  it('カフェインは1杯の代表量（8g×12mg）、デカフェは10%', () => {
+    expect(estimateTastingCaffeine()).toBe(96)
+    expect(estimateTastingCaffeine(true)).toBe(10)
   })
 })

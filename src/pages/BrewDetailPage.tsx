@@ -5,9 +5,11 @@ import {
   getBrew, getBean, getAllEquipment, getRecipe, deleteBrew, putBrew,
   getAllBrews, getAllCafeVisits, calcCuppingAverage, calcFrequentFlavors,
   calcRatio, formatBrewDate, ROAST_LEVEL_LABELS, daysSinceRoast, getBrewEquipmentIds,
-  BREW_METHOD_LABELS,
+  BREW_METHOD_LABELS, getAllBeans, isTastingOnly, isUnknownCoffee, brewDisplayName,
   withSaveTimeout, saveErrorMessage,
 } from '../db'
+import TastingSheet from '../components/home/TastingSheet'
+import { toTastingBrew, type TastingInput } from '../components/home/tastingRecord'
 import PhotoLightbox from '../components/PhotoLightbox'
 import StarRating from '../components/brew/StarRating'
 import CuppingSliders from '../components/brew/CuppingSliders'
@@ -69,6 +71,9 @@ export default function BrewDetailPage() {
   const [rateFlavors, setRateFlavors] = useState<string[]>([])
   const [rateCupping, setRateCupping] = useState<CuppingScores>({})
   const [frequentFlavors, setFrequentFlavors] = useState<string[]>([])
+  // 感想だけの記録は、通常の記録画面ではなく同じシートで直す（豆必須の画面では「不明」を保存できないため）
+  const [tastingEdit, setTastingEdit] = useState<{ beans: Bean[] } | null>(null)
+  const [tastingSaving, setTastingSaving] = useState(false)
 
   useEffect(() => {
     if (!id) return
@@ -132,8 +137,32 @@ export default function BrewDetailPage() {
     navigate('/brew', { state: { fromBrewId: brew.id } })
   }
 
+  const tasting = isTastingOnly(brew)
+
   const handleEdit = () => {
+    if (tasting) {
+      getAllBeans().then(beans => setTastingEdit({ beans })).catch(() => setTastingEdit({ beans: [] }))
+      return
+    }
     navigate(`/brew/edit/${brew.id}`)
+  }
+
+  const handleTastingEditSave = async (input: TastingInput) => {
+    if (tastingSaving) return
+    setTastingSaving(true)
+    try {
+      const updated = toTastingBrew(input, brew)
+      await withSaveTimeout(putBrew(updated))
+      setBrew(updated)
+      setBean(input.bean ? tastingEdit?.beans.find(b => b.id === input.bean!.id) ?? await getBean(input.bean.id) : undefined)
+      setTastingEdit(null)
+      showToast('感想を直しました', { type: 'success' })
+    } catch (e) {
+      console.error('[megroove] 感想の保存に失敗しました:', e)
+      showToast(saveErrorMessage(e), { type: 'error' })
+    } finally {
+      setTastingSaving(false)
+    }
   }
 
   // 未評価の一杯に星を付ける = 針を落として再生する。集計は自動で反映される（未評価は元々除外）
@@ -184,7 +213,7 @@ export default function BrewDetailPage() {
         <DetailJacket
           photoUrl={brew.photoDataUrl}
           color={jacketColor(bean?.origin || bean?.name, bean?.roastLevel)}
-          title={bean?.name ?? (brew.method === 'drip_bag' ? '銘柄なし' : 'ホームブリュー')}
+          title={brewDisplayName(brew, bean)}
           subtitle={bean && brew.method !== 'drip_bag'
             ? [
                 bean.origin,
@@ -263,12 +292,16 @@ export default function BrewDetailPage() {
           {equipmentNames.length > 0 && <Row label="器具" value={equipmentNames.join('・')} />}
           {brew.method === 'drip_bag' && <Row label="抽出方法" value={BREW_METHOD_LABELS.drip_bag} />}
           {!bean && !recipe && equipmentNames.length === 0 && brew.method !== 'drip_bag' && (
-            <p className="text-sm text-[#A8916F]">記録されていません</p>
+            <p className="text-sm text-[#A8916F]">
+              {isUnknownCoffee(brew)
+                ? '何を飲んだかは分からない一杯です（好みの傾向・ランキングには入れていません）'
+                : '記録されていません'}
+            </p>
           )}
         </Section>
 
-        {/* ── 録音データ: どう淹れたか ──────────────────────────────────── */}
-        <Section title="抽出データ" en="RECORDING">
+        {/* ── 録音データ: どう淹れたか（感想だけの記録は条件を持たないので出さない） ── */}
+        {!tasting && <Section title="抽出データ" en="RECORDING">
           {brew.doseG !== undefined && brew.waterG !== undefined ? (
             <Row
               label="粉量 / 湯量 / 比率"
@@ -292,7 +325,7 @@ export default function BrewDetailPage() {
             const cost = brewCostYen(brew, bean ?? undefined)
             return cost !== null && <Row label="この一杯の豆代" value={formatYen(cost)} />
           })()}
-        </Section>
+        </Section>}
 
         {/* ── レビュー: どう感じたか ────────────────────────────────────── */}
         {(brew.flavors.length > 0 || hasCupping || brew.scene || (brew.drinkStyle?.length ?? 0) > 0) && (
@@ -367,14 +400,17 @@ export default function BrewDetailPage() {
 
         {/* アクションボタン */}
         <div className="flex flex-col gap-3 mt-2 mb-2">
-          <button
-            type="button"
-            onClick={handleReproduce}
-            className="w-full bg-[#993C1D] text-[#F7EFE6] py-4 rounded-2xl font-semibold active:opacity-80 flex items-center justify-center gap-2"
-          >
-            <CupIcon size={20} />
-            この条件で淹れる
-          </button>
+          {/* 感想だけの記録には再現する条件が無い */}
+          {!tasting && (
+            <button
+              type="button"
+              onClick={handleReproduce}
+              className="w-full bg-[#993C1D] text-[#F7EFE6] py-4 rounded-2xl font-semibold active:opacity-80 flex items-center justify-center gap-2"
+            >
+              <CupIcon size={20} />
+              この条件で淹れる
+            </button>
+          )}
 
           {!showDeleteConfirm ? (
             <button
@@ -407,6 +443,17 @@ export default function BrewDetailPage() {
           )}
         </div>
       </div>
+
+      {tastingEdit && (
+        <TastingSheet
+          editing={{ brew, bean }}
+          beans={tastingEdit.beans}
+          frequentFlavors={frequentFlavors}
+          saving={tastingSaving}
+          onSave={handleTastingEditSave}
+          onClose={() => setTastingEdit(null)}
+        />
+      )}
 
       {showRateAnim && (
         <SaveAnimation brewCount={0} rated message="針を落としました" onDone={() => setShowRateAnim(false)} />

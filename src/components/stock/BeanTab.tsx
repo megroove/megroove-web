@@ -31,7 +31,8 @@ const ROAST_LEVELS: RoastLevel[] = ['light', 'light-medium', 'medium', 'medium-d
 
 const PROCESS_PRESETS = ['ウォッシュト', 'ナチュラル', 'ハニー', 'アナエロビック']
 
-function BeanForm({
+// ストック以外（ホームの「飲んだ感想を残す」）からも新しい豆を足せるよう export する（NewBeanSheet）
+export function BeanForm({
   initial, repurchaseOf, recentOrigins, recentFarms, recentVarieties, recentRoasters,
   onSave, onDelete, onCancel, onRepurchase, onDiscardDraft,
 }: {

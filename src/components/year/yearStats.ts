@@ -1,5 +1,5 @@
 import type { Bean, Brew, CafeVisit } from '../../db'
-import { beanOrigins } from '../../db'
+import { beanOrigins, countsForTaste } from '../../db'
 
 // 「Year in Coffee」＝1年の記録を1枚にまとめるための集計。
 //
@@ -90,13 +90,14 @@ export function calcYearStats(
 
   // 平均は評価済みのみ
   const ratings = [
-    ...yb.map(b => b.rating),
+    // 不明（何を飲んだか分からない感想）は平均とベストに入れない。杯数には数える
+    ...yb.filter(countsForTaste).map(b => b.rating),
     ...yv.map(v => v.rating),
   ].filter((r): r is number => typeof r === 'number' && r > 0)
 
   // ベストの一杯: 星 → カッピング平均 → 新しい順（ランキングと同じ考え方）
   const bestBrew = [...yb]
-    .filter(b => (b.rating ?? 0) > 0)
+    .filter(b => (b.rating ?? 0) > 0 && countsForTaste(b))
     .sort((a, b) =>
       (b.rating ?? 0) - (a.rating ?? 0) ||
       (b.cuppingAverage ?? 0) - (a.cuppingAverage ?? 0) ||

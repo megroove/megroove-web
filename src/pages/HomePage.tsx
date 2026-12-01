@@ -6,6 +6,8 @@ import CuppingSliders from '../components/brew/CuppingSliders'
 import FlavorChips from '../components/brew/FlavorChips'
 import SaveAnimation from '../components/brew/SaveAnimation'
 import QuickBrewSheet from '../components/brew/QuickBrewSheet'
+import TastingSheet from '../components/home/TastingSheet'
+import { toTastingBrew, type TastingInput } from '../components/home/tastingRecord'
 import EmptyState from '../components/EmptyState'
 import HomeHero from '../components/home/HomeHero'
 import TodayStats from '../components/home/TodayStats'
@@ -27,6 +29,7 @@ import {
   newId, nowISO, estimateCaffeine, estimateCafeCaffeine, calcRatio, loadSettings, localDateKey,
   predictBedtimeResidual, DRIP_BAG_DOSE_G,
   withSaveTimeout, saveErrorMessage, crossedEmpty,
+  lastConditionBrew, countsForTaste, brewDisplayName, isTastingOnly, currentBagId,
 } from '../db'
 import {
   CupIcon, CafeIcon, TrophyIcon, CameraIcon, DownloadIcon, MoonIcon,
@@ -56,8 +59,9 @@ function calcBestDrink(
   const entries: { name: string; rating: number }[] = []
 
   for (const b of brews) {
-    if (!b.rating || new Date(b.brewedAt) < monthStart) continue
-    const name = b.beanId ? (beanMap.get(b.beanId)?.name ?? 'ホームブリュー') : 'ホームブリュー'
+    // 不明（何を飲んだか分からない感想）はベストに入れない
+    if (!b.rating || !countsForTaste(b) || new Date(b.brewedAt) < monthStart) continue
+    const name = brewDisplayName(b, b.beanId ? beanMap.get(b.beanId) : undefined)
     entries.push({ name, rating: b.rating })
   }
 
@@ -257,6 +261,11 @@ export default function HomePage() {
   const [savedBrewCount, setSavedBrewCount] = useState(0)
   const [recentIntakes, setRecentIntakes] = useState<{ caffeineAmount: number; brewedAt: string }[]>([])
 
+  // 「飲んだ感想を残す」（条件を持たない記録）。豆は直近の記録の豆（今の袋）を最初から選んでおく
+  const [showTastingSheet, setShowTastingSheet] = useState(false)
+  const [tastingSaving, setTastingSaving] = useState(false)
+  const [tastingDefaultBeanId, setTastingDefaultBeanId] = useState<string | undefined>()
+
   // 「針を落とす一杯」= 評価待ち（未評価のブリュー）に後から星をつける
   const [pendingBrews, setPendingBrews] = useState<{ brew: Brew; bean?: Bean }[]>([])
   const [showRateSheet, setShowRateSheet] = useState(false)
@@ -309,11 +318,15 @@ export default function HomePage() {
 
         const beanMap = new Map(beansList.map(b => [b.id, b]))
 
-        // クイック記録用の前回ブリュー
-        const last = brews.at(-1)
+        // クイック記録用の前回ブリュー（感想だけの記録は条件が無いので飛ばす）
+        const last = lastConditionBrew(brews)
         setLastBrew(last
           ? { brew: last, bean: last.beanId ? beanMap.get(last.beanId) : undefined }
           : null)
+
+        // 感想シートの初期の豆: 直近で豆のある記録（感想だけの記録も含む）を、今の袋に付け替えて使う
+        const lastWithBean = [...brews].reverse().find(b => b.beanId)
+        setTastingDefaultBeanId(currentBagId(lastWithBean?.beanId, beansList))
 
         // 産地パスポートの進捗（出会った国がゼロのうちは出さない）
         const passport = calcPassport(brews, beansList, visits)
@@ -332,7 +345,7 @@ export default function HomePage() {
         // 評価待ち（未評価）のブリュー。新しい順。針を落とすと集計へ自動反映（未評価は元々除外済み）
         setPendingBrews(
           [...brews].reverse()
-            .filter(b => !b.rating)
+            .filter(b => !b.rating && !isTastingOnly(b))
             .map(b => ({ brew: b, bean: b.beanId ? beanMap.get(b.beanId) : undefined })),
         )
         // 後付け評価のフレーバー候補（記録画面と同じ頻度順の「よく使う」行）
@@ -511,6 +524,32 @@ export default function HomePage() {
     } catch (e) {
       console.error('[megroove] クイック記録の保存に失敗しました:', e)
       setQuickSaving(false)
+      showToast(saveErrorMessage(e), { type: 'error' })
+    }
+  }
+
+  // 感想だけの記録を保存する。演出・取り消し付きトーストはクイック記録と共通の流れに乗せる
+  const handleTastingSave = async (input: TastingInput) => {
+    if (tastingSaving) return
+    setTastingSaving(true)
+    try {
+      const count = await getBrewCount()
+      const brew = toTastingBrew(input)
+      await withSaveTimeout(putBrew(brew))
+      // シートで新しく足した豆はホームの一覧にまだ無いので、入力に載ってきた名前を使う
+      setLastQuickSaved({
+        id: brew.id,
+        label: brewDisplayName(brew, input.bean?.name ? { name: input.bean.name } : undefined),
+        roastLevel: input.bean?.roastLevel,
+      })
+      setSavedBrewCount(count + 1)
+      setQuickSavedRated(true)
+      setTastingSaving(false)
+      setShowTastingSheet(false)
+      setShowQuickAnim(true)
+    } catch (e) {
+      console.error('[megroove] 感想の保存に失敗しました:', e)
+      setTastingSaving(false)
       showToast(saveErrorMessage(e), { type: 'error' })
     }
   }
@@ -703,6 +742,7 @@ export default function HomePage() {
         hasRecords={hasRecords}
         onBrew={() => navigate('/brew')}
         onCafe={() => navigate('/cafe')}
+        onTaste={() => setShowTastingSheet(true)}
         onSettings={() => navigate('/settings')}
       />
 
@@ -939,7 +979,7 @@ export default function HomePage() {
           ? {
               id: it.brew.id,
               to: `/library/${it.brew.id}`,
-              name: it.bean?.name ?? 'ホームブリュー',
+              name: brewDisplayName(it.brew, it.bean),
               sub: it.bean ? ROAST_LEVEL_LABELS[it.bean.roastLevel] : null,
               date: it.brew.brewedAt,
               rating: it.brew.rating,
@@ -1121,6 +1161,18 @@ export default function HomePage() {
           </button>
         )}
       </div>
+      )}
+
+      {/* ─── 飲んだ感想を残す ─── */}
+      {showTastingSheet && (
+        <TastingSheet
+          defaultBean={beans.find(b => b.id === tastingDefaultBeanId)}
+          beans={beans}
+          frequentFlavors={frequentFlavors}
+          saving={tastingSaving}
+          onSave={handleTastingSave}
+          onClose={() => setShowTastingSheet(false)}
+        />
       )}
 
       {/* ─── クイック記録シート（いつもの一杯） ─── */}

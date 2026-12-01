@@ -177,6 +177,9 @@ export interface Brew {
   id: string
   brewedAt: string           // ISO datetime
   method?: BrewMethod        // 未設定＝pour_over（通常ドリップ）
+  // 'tasting' ＝ ホームの「飲んだ感想を残す」で残した**条件を持たない**記録（星・味・何を飲んだかだけ）。
+  // 豆が無ければ「不明」（何を飲んだか分からない）。判定は helpers の isTastingOnly / isUnknownCoffee を通すこと
+  entry?: 'tasting'
   beanId?: string
   recipeId?: string
   doseG?: number

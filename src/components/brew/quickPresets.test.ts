@@ -86,4 +86,26 @@ describe('buildQuickPresets', () => {
     expect(presets[0].beanId).toBeUndefined()
     expect(presets[0].bean).toBeUndefined()
   })
+
+  // 感想だけの記録（条件なし）を「前回」にすると、粉量・湯量が空のプリセットになる
+  it('感想だけの記録は飛ばして、条件のある直近の記録を前回にする', () => {
+    const b1 = bag('b1', '2026-01-10')
+    const tasting: Brew = {
+      id: 't1', beanId: 'b1', entry: 'tasting', rating: 4,
+      brewedAt: '2026-05-09T00:00:00.000Z', createdAt: '2026-05-09T00:00:00.000Z',
+      flavors: [], cupping: {},
+    }
+    const presets = buildQuickPresets([brew('x1', 'b1', '01'), tasting], [], [b1])
+    expect(presets[0].brew.id).toBe('x1')
+    expect(presets[0].brew.doseG).toBe(15)
+  })
+
+  it('感想だけの記録しか無ければプリセットを作らない', () => {
+    const tasting: Brew = {
+      id: 't1', entry: 'tasting', rating: 3,
+      brewedAt: '2026-05-09T00:00:00.000Z', createdAt: '2026-05-09T00:00:00.000Z',
+      flavors: [], cupping: {},
+    }
+    expect(buildQuickPresets([tasting], [], [])).toEqual([])
+  })
 })

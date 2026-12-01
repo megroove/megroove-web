@@ -2,7 +2,7 @@
 
 import {
   getAllBrews, getAllBeans, getAllEquipment, getAllCafeVisits,
-  getOrCreateUserSecret,
+  getOrCreateUserSecret, countsForTaste,
 } from '../db'
 import type { DataScope, ProvisionPackage } from './types'
 import { PROVISION_FORMAT } from './types'
@@ -55,10 +55,12 @@ export interface BuildOptions {
 export async function buildProvisionPackage(options: BuildOptions): Promise<ProvisionPackage> {
   const { scopes, periodMonths, partnerId = 'preview' } = options
 
-  const [brews, beans, equipment, visits, userSecret] = await Promise.all([
+  const [allBrews, beans, equipment, visits, userSecret] = await Promise.all([
     getAllBrews(), getAllBeans(), getAllEquipment(), getAllCafeVisits(),
     getOrCreateUserSecret(),
   ])
+  // 何を飲んだか分からない感想（不明）は、分析と同じく提供データにも入れない
+  const brews = allBrews.filter(countsForTaste)
 
   const now = new Date()
   const to = localDateOnly(now)

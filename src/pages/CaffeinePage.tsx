@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import { getAllBrews, getAllCafeVisits, getAllCaffeineIntakes, putCaffeineIntake, deleteCaffeineIntake } from '../db'
+import { getAllBrews, getAllCafeVisits, getAllCaffeineIntakes, putCaffeineIntake, deleteCaffeineIntake, isTastingOnly } from '../db'
 import {
   calcResidualCaffeine, loadSettings, saveSettings, getBedtimeDate, isSameLocalDay,
   CAFFEINE_CATEGORY_LABELS, CAFFEINE_CATEGORY_UNIT_MG,
@@ -64,7 +64,8 @@ export default function CaffeinePage() {
         .map(b => ({
           caffeineAmount: b.caffeineAmount!,
           brewedAt: b.brewedAt,
-          label: 'ホームブリュー',
+          // 感想だけの記録は粉量が無く、どこで飲んだかも分からないので「1杯の目安」と明示する
+          label: isTastingOnly(b) ? 'コーヒー（1杯の目安）' : 'ホームブリュー',
           kind: 'brew' as const,
         }))
 

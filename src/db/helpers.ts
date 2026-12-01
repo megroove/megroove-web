@@ -79,6 +79,50 @@ export function daysSinceRoast(roastedAt: string): number {
 // カフェイン推定にだけ用いる参考値（既存の 12mg/g モデルに乗る。免責はカフェイン画面に既存）
 export const DRIP_BAG_DOSE_G = 8
 
+// ─── 感想だけの記録（ホームの「飲んだ感想を残す」） ─────────────────────────────
+// 条件（粉量・湯量・挽き目…）を持たない記録。豆が分かれば好みの傾向に効き、
+// 豆が無ければ「不明」＝記録としては残るが、味の傾向・ランキングには入れない
+// （杯数・連続日数・カフェインには入れる。評価待ちと同じ「飲んだ事実は数える」考え方）。
+
+type EntryLike = { entry?: Brew['entry']; beanId?: string }
+
+/** 条件を持たない「感想だけ」の記録か */
+export function isTastingOnly(b: EntryLike): boolean {
+  return b.entry === 'tasting'
+}
+
+/** 何を飲んだか分からない記録か（感想だけ＋豆なし） */
+export function isUnknownCoffee(b: EntryLike): boolean {
+  return isTastingOnly(b) && !b.beanId
+}
+
+/** 味の傾向・ランキング・ベストに入れてよい記録か（不明だけを外す） */
+export function countsForTaste(b: EntryLike): boolean {
+  return !isUnknownCoffee(b)
+}
+
+/**
+ * 「前回値」として条件を引き継いでよい直近の記録（/brew の初期値・いつもの一杯の「前回と同じ」）。
+ * 感想だけの記録は条件が空なので、ここで飛ばさないと次に淹れるとき粉量・湯量が空で始まる
+ * （袋の付け替え漏れと同じく、使っていても気づきにくい壊れ方）。brews は古い順を前提とする。
+ */
+export function lastConditionBrew<T extends EntryLike>(brews: T[]): T | undefined {
+  for (let i = brews.length - 1; i >= 0; i--) {
+    if (!isTastingOnly(brews[i])) return brews[i]
+  }
+  return undefined
+}
+
+/** 一覧などに出す名前。不明は「銘柄不明」、ドリップバッグの銘柄なしは「銘柄なし」 */
+export function brewDisplayName(
+  b: EntryLike & { method?: Brew['method'] },
+  bean: Pick<Bean, 'name'> | undefined,
+): string {
+  if (bean?.name) return bean.name
+  if (isUnknownCoffee(b)) return '銘柄不明'
+  return b.method === 'drip_bag' ? '銘柄なし' : 'ホームブリュー'
+}
+
 export const BREW_METHOD_LABELS: Record<string, string> = {
   pour_over: 'ドリップ',
   drip_bag:  'ドリップバッグ',
@@ -510,6 +554,12 @@ const DECAF_FACTOR = 0.1
 
 export function estimateCaffeine(doseG: number, decaf = false): number {
   return Math.round(doseG * 12 * (decaf ? DECAF_FACTOR : 1))
+}
+
+// 感想だけの記録は粉量を持たないので、1杯の代表量（ドリップバッグと同じ 8g ＝約96mg）で推定する。
+// 参考値であることはカフェイン画面の免責と注記で補う（§12）
+export function estimateTastingCaffeine(decaf = false): number {
+  return estimateCaffeine(DRIP_BAG_DOSE_G, decaf)
 }
 
 // 半減期モデル: 5.5時間で半分になる

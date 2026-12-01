@@ -1,5 +1,5 @@
 import type { Bean, Brew, Recipe } from '../../db'
-import { calcFrequentRecipes, currentBagId } from '../../db'
+import { calcFrequentRecipes, currentBagId, isTastingOnly } from '../../db'
 import type { QuickPreset } from './QuickBrewSheet'
 
 /**
@@ -13,10 +13,12 @@ import type { QuickPreset } from './QuickBrewSheet'
  * プリセットの見た目（豆名・焙煎度）は袋が違っても同じなので、付け替えないと気づけない。
  */
 export function buildQuickPresets(
-  brews: Brew[],
+  allBrews: Brew[],
   recipes: Recipe[],
   beans: Bean[],
 ): QuickPreset[] {
+  // 感想だけの記録は条件を持たないので、プリセットの元（前回と同じ・よく使うレシピ）にしない
+  const brews = allBrews.filter(b => !isTastingOnly(b))
   const last = brews.at(-1)
   if (!last) return []
 

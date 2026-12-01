@@ -1,5 +1,5 @@
 import type { Brew, Bean, CafeVisit, SleepLog } from '../../db'
-import { roastAgeAtBrew, calcResidualCaffeine } from '../../db'
+import { roastAgeAtBrew, calcResidualCaffeine, countsForTaste, isTastingOnly } from '../../db'
 import type { RadarScores } from './RadarChart'
 
 // ─── カッピング加重平均（レーダー用） ─────────────────────────────────────────
@@ -56,10 +56,11 @@ export function generateInsight(scores: RadarScores): string {
 // ランキングは評価済みの記録だけを対象にする。
 // 未評価（＝まだ針を落としていない盤）は、並べ替えでは末尾に沈むだけで消えないため、
 // ここで除外しないと評価済みが3杯に満たない月のトップ3に紛れ込む。
+// 「不明」（何を飲んだか分からない感想）も、ランキングには出さない。
 export function rankBrews(brews: Brew[]): Brew[] {
   // filter が新しい配列を返すので、呼び出し元の配列は並べ替えない
   return brews
-    .filter(b => (b.rating ?? 0) > 0)
+    .filter(b => (b.rating ?? 0) > 0 && countsForTaste(b))
     .sort((a, b) => {
       const r = (b.rating ?? 0) - (a.rating ?? 0)
       if (r !== 0) return r
@@ -92,7 +93,8 @@ export function calcMonthlyTrend(
       return d.getFullYear() === month.getFullYear() && d.getMonth() === month.getMonth()
     }
     const ratings = [
-      ...brews.filter(b => inMonth(b.brewedAt)).map(b => b.rating),
+      // 平均の星は不明の記録を外す（杯数には数える）
+      ...brews.filter(b => inMonth(b.brewedAt) && countsForTaste(b)).map(b => b.rating),
       ...visits.filter(v => inMonth(v.visitedAt)).map(v => v.rating),
     ].filter((r): r is number => Boolean(r))
 
@@ -120,7 +122,8 @@ export interface BestConditions {
 }
 
 export function calcBestConditions(brews: Brew[]): BestConditions | null {
-  const top = brews.filter(b => (b.rating ?? 0) >= 4)
+  // 感想だけの記録は条件を持たないので、件数の水増しにならないよう外す
+  const top = brews.filter(b => (b.rating ?? 0) >= 4 && !isTastingOnly(b))
   if (top.length < 3) return null
 
   const avg = (vals: number[]) =>
