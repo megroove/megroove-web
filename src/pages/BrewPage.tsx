@@ -101,6 +101,8 @@ export default function BrewPage() {
   const { id: editBrewId } = useParams<{ id?: string }>()
   const location = useLocation()
   const fromBrewId = (location.state as { fromBrewId?: string } | null)?.fromBrewId
+  // ホームのレコード箱でレシピを選んで「再生」したとき。豆・器具は前回（今の袋に付け替え）、値はレシピの既定
+  const fromRecipeId = (location.state as { fromRecipeId?: string } | null)?.fromRecipeId
   const isEditMode = Boolean(editBrewId)
 
   const showToast = useToast()
@@ -260,7 +262,22 @@ export default function BrewPage() {
         setEquipment(eqs)
         setRecipes(recs)
         setAllBrews(brews)
-        if (!editBrewId && !fromBrewId) {
+        if (!editBrewId && !fromBrewId && fromRecipeId) {
+          // レシピから: 前回の条件を土台に（感想だけの記録は飛ばす）、レシピの既定値で上書きする。
+          // 組み立ては home/crate.ts の recipeBaseBrew と揃える
+          const last = lastConditionBrew(brews)
+          if (last) fillFromBrew(last, false, bs)
+          setFlavors([])
+          const recipe = recs.find(r => r.id === fromRecipeId)
+          if (recipe) {
+            setRecipeId(recipe.id)
+            if (recipe.defaultDoseG !== undefined) setDoseG(recipe.defaultDoseG)
+            if (recipe.defaultWaterG !== undefined) setWaterG(recipe.defaultWaterG)
+            if (recipe.defaultGrindSize !== undefined) setGrindSize(recipe.defaultGrindSize)
+            if (recipe.defaultTempC !== undefined) setTempC(recipe.defaultTempC)
+            if (recipe.defaultEquipmentId) setEquipmentIds([recipe.defaultEquipmentId])
+          }
+        } else if (!editBrewId && !fromBrewId) {
           // 通常モード: 下書きがあれば最優先で復元、なければ最後の記録で初期値
           const draft = loadBrewDraft()
           if (draft) {
@@ -295,7 +312,7 @@ export default function BrewPage() {
         .catch(() => {})
     }
     // 通常の新規（素の /brew）は method を引き継がず常に pour_over のまま
-  }, [editBrewId, fromBrewId, fillFromBrew, applyDraft, showToast])
+  }, [editBrewId, fromBrewId, fromRecipeId, fillFromBrew, applyDraft, showToast])
 
   // 現在の入力を下書きスナップショットにまとめる
   const buildDraft = useCallback((): BrewDraft => ({
@@ -318,7 +335,7 @@ export default function BrewPage() {
 
   // 入力途中の自動保存（新規記録のみ）。初期化直後の値を基準にし、変化があったら退避する
   useEffect(() => {
-    if (editBrewId || fromBrewId) return
+    if (editBrewId || fromBrewId || fromRecipeId) return
     if (!draftLoadedRef.current) return
     const str = draftContentKey()
     if (draftBaselineRef.current === null) {
@@ -328,7 +345,7 @@ export default function BrewPage() {
     }
     if (str === draftBaselineRef.current) return
     saveBrewDraft(buildDraft())
-  }, [editBrewId, fromBrewId, buildDraft, draftContentKey])
+  }, [editBrewId, fromBrewId, fromRecipeId, buildDraft, draftContentKey])
 
   // 復元した下書きを破棄して、通常の初期状態（前回値）に戻す
   const discardDraft = () => {

@@ -1,21 +1,33 @@
 import HomeTurntable from './HomeTurntable'
+import type { CrateRecord } from './crate'
 import { CafeIcon, CupIcon, GearIcon, PlayIcon } from '../icons'
 
 interface Props {
   greeting: string
   /** 記録が1件でもあるか。無いうちは「最初の一杯」に寄せ、針も上げたままにする */
   hasRecords: boolean
-  onBrew: () => void
+  /** 盤に乗っているレコード（既定は「前回と同じ」）。条件のある記録が無ければ undefined */
+  record?: CrateRecord
+  onOpenCrate: () => void
+  /** 再生＝準備の画面（Side A）を条件入りで開く */
+  onPlay: () => void
+  /** この条件ですぐ記録（いつもの一杯のシート） */
+  onQuick: () => void
+  /** 箱が空のとき: 条件を入れて淹れる（素の /brew） */
+  onStartBlank: () => void
   onCafe: () => void
   /** 飲んだ感想だけを残す（条件を聞かない手軽な入口） */
   onTaste: () => void
   onSettings: () => void
 }
 
-// ホームの主役。盤（ターンテーブル）を大きく置き、「飲んだ感想を残す」を主CTAにする（淹れる・カフェは副）。
-// 盤は**回さない**（回るのは抽出中だけ。演出を安売りしない）し、タップもさせない
-// ＝操作は下のボタンに一本化して「押せそうで押せない」迷いを作らない。
-export default function HomeHero({ greeting, hasRecords, onBrew, onCafe, onTaste, onSettings }: Props) {
+// ホームの主役。盤（ターンテーブル）を大きく置き、「飲んだ感想を残す」を主CTAにする。
+// 盤は**レコード箱の入口**（2026-12 段階3）: タップで箱を開き、選んだレコードを盤に乗せて「再生」か「すぐ記録」。
+// 開いた時点で「前回と同じ」が乗っている（§2 前回値で埋まっている）。盤は回さない（回すのは段階4の演出だけ）。
+// 「淹れる」ボタンと「いつもの一杯」ピルは盤に吸収した（再生＝淹れる／すぐ記録＝いつもの一杯）。
+export default function HomeHero({
+  greeting, hasRecords, record, onOpenCrate, onPlay, onQuick, onStartBlank, onCafe, onTaste, onSettings,
+}: Props) {
   return (
     <div className="flex flex-col gap-4">
       {/* 挨拶＋設定。アプリ名は盤のレーベルに印字してあるので、ここでは繰り返さない */}
@@ -31,14 +43,56 @@ export default function HomeHero({ greeting, hasRecords, onBrew, onCafe, onTaste
         </button>
       </div>
 
-      {/* 盤（デッキごと1枚の面として置く） */}
-      <HomeTurntable
-        armLifted={!hasRecords}
-        caption={hasRecords ? '針を落として、今日の一杯を' : 'まずは一杯、記録してみましょう'}
-      />
+      {/* 盤（デッキごと1枚の面）。タップでレコード箱 */}
+      <div className="space-y-2">
+        <HomeTurntable
+          armLifted={!hasRecords}
+          recordTitle={record?.title}
+          onTap={onOpenCrate}
+          tapLabel="レコード箱を開いて、今日の一杯を選ぶ"
+          caption={record ? (
+            <span className="flex items-baseline justify-between gap-2">
+              <span className="truncate">{record.subtitle}</span>
+              <span className="shrink-0 text-[#CE9C68]">盤をタップして選ぶ</span>
+            </span>
+          ) : hasRecords ? '盤をタップしてレコード箱を開く' : 'まずは一杯、記録してみましょう'}
+        />
 
-      {/* 主CTA＝飲んだ感想を残す（2026-12 ホームの整理）。気軽に飲む人がいちばん多く押す入口なので最上位に。
-          淹れ方を詰める「淹れる」と「カフェ」は副ボタンとして並べる */}
+        {record ? (
+          <div className="grid grid-cols-2 gap-3">
+            <button
+              type="button"
+              onClick={onPlay}
+              className="bg-[#4a3828] text-[#F7EFE6] rounded-2xl py-3 min-h-11 flex flex-col items-center justify-center gap-0.5 active:opacity-80"
+            >
+              <span className="flex items-center gap-1.5">
+                <PlayIcon size={15} />
+                <span className="text-sm font-semibold">再生</span>
+              </span>
+              <span className="text-[11px] text-[#F7EFE6]/75">淹れ方まで記録</span>
+            </button>
+            <button
+              type="button"
+              onClick={onQuick}
+              className="bg-[#4a3828] text-[#F7EFE6] rounded-2xl py-3 min-h-11 flex flex-col items-center justify-center gap-0.5 active:opacity-80"
+            >
+              <span className="text-sm font-semibold">すぐ記録</span>
+              <span className="text-[11px] text-[#F7EFE6]/75">この条件のまま</span>
+            </button>
+          </div>
+        ) : (
+          <button
+            type="button"
+            onClick={onStartBlank}
+            className="w-full bg-[#4a3828] text-[#F7EFE6] rounded-2xl py-3 min-h-11 flex items-center justify-center gap-1.5 active:opacity-80"
+          >
+            <PlayIcon size={15} />
+            <span className="text-sm font-semibold">淹れて記録する</span>
+          </button>
+        )}
+      </div>
+
+      {/* 主CTA＝飲んだ感想を残す（2026-12 ホームの整理）。気軽に飲む人がいちばん多く押す入口 */}
       <button
         type="button"
         onClick={onTaste}
@@ -53,30 +107,14 @@ export default function HomeHero({ greeting, hasRecords, onBrew, onCafe, onTaste
         <span className="text-[11px] text-[#F7EFE6]/75">星と味だけ、すぐに</span>
       </button>
 
-      <div className="grid grid-cols-2 gap-3">
-        <button
-          type="button"
-          onClick={onBrew}
-          className="bg-[#4a3828] text-[#F7EFE6] rounded-2xl py-3 min-h-11 flex flex-col items-center justify-center gap-0.5 active:opacity-80"
-        >
-          <span className="flex items-center gap-1.5">
-            <PlayIcon size={15} />
-            <span className="text-sm font-semibold">淹れる</span>
-          </span>
-          <span className="text-[11px] text-[#F7EFE6]/75">淹れ方まで記録</span>
-        </button>
-        <button
-          type="button"
-          onClick={onCafe}
-          className="bg-[#4a3828] text-[#F7EFE6] rounded-2xl py-3 min-h-11 flex flex-col items-center justify-center gap-0.5 active:opacity-80"
-        >
-          <span className="flex items-center gap-1.5">
-            <CafeIcon size={16} />
-            <span className="text-sm font-semibold">カフェ</span>
-          </span>
-          <span className="text-[11px] text-[#F7EFE6]/75">お店の一杯</span>
-        </button>
-      </div>
+      <button
+        type="button"
+        onClick={onCafe}
+        className="w-full bg-[#2E2018] text-[#CE9C68] rounded-2xl min-h-11 py-2.5 flex items-center justify-center gap-1.5 active:opacity-80"
+      >
+        <CafeIcon size={16} />
+        <span className="text-sm font-semibold">カフェの一杯を記録</span>
+      </button>
     </div>
   )
 }

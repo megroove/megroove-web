@@ -2,9 +2,15 @@ import { useId } from 'react'
 
 // ホームの主役となるターンテーブル。
 // 抽出中画面の `Turntable` とは役割が違う（あちらは計測中に回る実用UI、こちらは静止した「置かれた盤」）ため、
-// 共通化せず専用に描く。ここでは**回さない**し、タップもさせない（操作は下のボタンに一本化）。
+// 共通化せず専用に描く。ここでは**回さない**（回すのは段階4の演出だけ）。
+// タップすると「レコード箱」が開く（2026-12 段階3）。乗っているレコードの名前はレーベルに印字する。
 //
 // 盤の色は Megroove 既定の黒で固定する。色を選べるのは抽出中と保存演出だけ（CLAUDE.md §9）。
+
+/** レーベルに収まる長さ（全角で約9文字）に詰める */
+function fitLabel(s: string): string {
+  return s.length > 9 ? `${s.slice(0, 8)}…` : s
+}
 
 // 盤は枠の高さを増やさずに一回り大きくする（余っていた右下・左右の余白を盤に回す）
 const DISC_CX = 148
@@ -28,17 +34,24 @@ interface Props {
   /** 針を上げた状態にする（まだ1件も記録が無いとき） */
   armLifted?: boolean
   /** 盤の下に置く一言 */
-  caption?: string
+  caption?: React.ReactNode
+  /** 盤に乗っているレコードの名前（レーベルに印字）。無ければアプリ名だけ */
+  recordTitle?: string
+  /** 渡すと盤がボタンになる（レコード箱を開く） */
+  onTap?: () => void
+  tapLabel?: string
 }
 
-export default function HomeTurntable({ armLifted = false, caption }: Props) {
+export default function HomeTurntable({ armLifted = false, caption, recordTitle, onTap, tapLabel }: Props) {
   const id = useId()
   const glowId = `${id}-glow`
   const discId = `${id}-disc`
 
+  const Frame = onTap ? 'button' : 'div'
   return (
-    <div
-      className="rounded-3xl px-3 pt-3 pb-2 border border-[#3a2a1e]/60"
+    <Frame
+      {...(onTap ? { type: 'button' as const, onClick: onTap, 'aria-label': tapLabel } : {})}
+      className={`block w-full text-left rounded-3xl px-3 pt-3 pb-2 border border-[#3a2a1e]/60 ${onTap ? 'active:opacity-90' : ''}`}
       style={{
         background:
           'radial-gradient(120% 90% at 35% 30%, #3a2519 0%, #2a1911 45%, #1f120c 100%)',
@@ -81,30 +94,49 @@ export default function HomeTurntable({ armLifted = false, caption }: Props) {
             ヘッダーに見出しを置かなくて済むぶん、盤が上がり、下の情報が見えるようになる */}
         <circle cx={DISC_CX} cy={DISC_CY} r={54} fill="#9E4023" />
         <circle cx={DISC_CX} cy={DISC_CY} r={54} fill="none" stroke="#B0522F" strokeWidth="1" />
-        <text
-          x={DISC_CX}
-          y={DISC_CY - 4}
-          textAnchor="middle"
-          fill="#F7EFE6"
-          fontSize="17"
-          fontFamily="system-ui"
-          fontWeight="700"
-          letterSpacing="0.3"
-        >
-          Megroove
-        </text>
-        <text
-          x={DISC_CX}
-          y={DISC_CY + 12}
-          textAnchor="middle"
-          fill="#F7EFE6"
-          fontSize="7"
-          fontFamily="system-ui"
-          opacity="0.72"
-          letterSpacing="1.6"
-        >
-          COFFEE RECORDS
-        </text>
+        {recordTitle ? (
+          <>
+            <text x={DISC_CX} y={DISC_CY - 22} textAnchor="middle" fill="#F7EFE6" fontSize="8"
+              fontFamily="system-ui" fontWeight="700" opacity="0.8" letterSpacing="0.6">
+              Megroove
+            </text>
+            <text x={DISC_CX} y={DISC_CY + 2} textAnchor="middle" fill="#F7EFE6" fontSize="13"
+              fontFamily="system-ui" fontWeight="700">
+              {fitLabel(recordTitle)}
+            </text>
+            <text x={DISC_CX} y={DISC_CY + 16} textAnchor="middle" fill="#F7EFE6" fontSize="6.5"
+              fontFamily="system-ui" opacity="0.72" letterSpacing="1.6">
+              SIDE A
+            </text>
+          </>
+        ) : (
+          <>
+            <text
+              x={DISC_CX}
+              y={DISC_CY - 4}
+              textAnchor="middle"
+              fill="#F7EFE6"
+              fontSize="17"
+              fontFamily="system-ui"
+              fontWeight="700"
+              letterSpacing="0.3"
+            >
+              Megroove
+            </text>
+            <text
+              x={DISC_CX}
+              y={DISC_CY + 12}
+              textAnchor="middle"
+              fill="#F7EFE6"
+              fontSize="7"
+              fontFamily="system-ui"
+              opacity="0.72"
+              letterSpacing="1.6"
+            >
+              COFFEE RECORDS
+            </text>
+          </>
+        )}
         {/* スピンドル穴 */}
         <circle cx={DISC_CX} cy={DISC_CY + 30} r={4} fill="#140b07" />
 
@@ -135,7 +167,7 @@ export default function HomeTurntable({ armLifted = false, caption }: Props) {
         </g>
       </svg>
 
-      {caption && <p className="text-xs text-[#A8916F] mt-0.5 px-1">{caption}</p>}
-    </div>
+      {caption && <div className="text-xs text-[#A8916F] mt-0.5 px-1">{caption}</div>}
+    </Frame>
   )
 }

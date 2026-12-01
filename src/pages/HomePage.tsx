@@ -7,13 +7,14 @@ import FlavorChips from '../components/brew/FlavorChips'
 import SaveAnimation from '../components/brew/SaveAnimation'
 import QuickBrewSheet from '../components/brew/QuickBrewSheet'
 import TastingSheet from '../components/home/TastingSheet'
+import RecordCrateSheet from '../components/home/RecordCrateSheet'
+import { buildCrate, type Crate, type CrateRecord, type CratePlay } from '../components/home/crate'
 import { toTastingBrew, toTastingVisit, type TastingInput } from '../components/home/tastingRecord'
 import HomeHero from '../components/home/HomeHero'
 import RecentJackets from '../components/home/RecentJackets'
 import type { RecentJacketItem } from '../components/home/RecentJackets'
 import { jacketColor } from '../components/library/jacketColor'
-import type { QuickPreset, QuickSaveInput } from '../components/brew/QuickBrewSheet'
-import { buildQuickPresets } from '../components/brew/quickPresets'
+import type { QuickSaveInput } from '../components/brew/QuickBrewSheet'
 import { useToast } from '../components/Toast'
 import { getAllBrews, getAllBeans, getAllCafeVisits, getAllCaffeineIntakes, getAllRecipes, putBrew, deleteBrew, putCafeVisit, deleteCafeVisit, getBrewCount, getSleepLog, putSleepLog, putBean } from '../db'
 import type { Brew, Bean, CafeVisit, CuppingScores, RoastLevel } from '../db'
@@ -25,7 +26,7 @@ import {
   newId, nowISO, estimateCaffeine, calcRatio, loadSettings, localDateKey,
   DRIP_BAG_DOSE_G,
   withSaveTimeout, saveErrorMessage, crossedEmpty,
-  lastConditionBrew, brewDisplayName, isTastingOnly, currentBagId,
+  brewDisplayName, isTastingOnly, currentBagId,
 } from '../db'
 import { DownloadIcon, MoonIcon } from '../components/icons'
 
@@ -66,9 +67,11 @@ export default function HomePage() {
 
   // 「前回と同じ一杯」クイック記録
   const showToast = useToast()
-  const [lastBrew, setLastBrew] = useState<{ brew: Brew; bean?: Bean } | null>(null)
   const [showQuickSheet, setShowQuickSheet] = useState(false)
-  const [quickPresets, setQuickPresets] = useState<QuickPreset[]>([])
+  // レコード箱と盤に乗っているレコード（既定は「前回と同じ」）。保存後に読み直しても選んだものを保つ
+  const [crate, setCrate] = useState<Crate>({ usual: [], recipes: [], past: [] })
+  const [recordKey, setRecordKey] = useState<string | undefined>()
+  const [showCrate, setShowCrate] = useState(false)
   const [quickSaving, setQuickSaving] = useState(false)
   const [showQuickAnim, setShowQuickAnim] = useState(false)
   const [quickSavedRated, setQuickSavedRated] = useState(true) // 演出の出し分け（星ありはフル）
@@ -108,18 +111,12 @@ export default function HomePage() {
 
         const beanMap = new Map(beansList.map(b => [b.id, b]))
 
-        // クイック記録用の前回ブリュー（感想だけの記録は条件が無いので飛ばす）
-        const last = lastConditionBrew(brews)
-        setLastBrew(last
-          ? { brew: last, bean: last.beanId ? beanMap.get(last.beanId) : undefined }
-          : null)
-
         // 感想シートの初期の豆: 直近で豆のある記録（感想だけの記録も含む）を、今の袋に付け替えて使う
         const lastWithBean = [...brews].reverse().find(b => b.beanId)
         setTastingDefaultBeanId(currentBagId(lastWithBean?.beanId, beansList))
 
-        // クイック記録のプリセット（前回と同じ ＋ よく使うレシピ上位2）
-        setQuickPresets(buildQuickPresets(brews, recipesList, beansList))
+        // レコード箱（いつもの＝前回と同じ＋よく使うレシピ上位2、ベスト、レシピ、過去の名盤）。感想だけの記録は入れない
+        setCrate(buildCrate(brews, recipesList, beansList))
 
         // 評価待ち（未評価）のブリュー。新しい順。針を落とすと集計へ自動反映（未評価は元々除外済み）
         setPendingBrews(
@@ -432,6 +429,11 @@ export default function HomePage() {
         },
   )
 
+  // 盤に乗っているレコード。選んだものが箱から消えたら（削除など）「前回と同じ」に戻す
+  const allRecords = [...crate.usual, ...(crate.best ? [crate.best] : []), ...crate.recipes, ...crate.past]
+  const record = allRecords.find(r => r.key === recordKey) ?? crate.usual[0]
+  const play = (p: CratePlay) => navigate('/brew', { state: p })
+
   return (
     <div className="flex flex-col flex-1 px-4 py-5 gap-4 overflow-y-auto">
 
@@ -444,28 +446,15 @@ export default function HomePage() {
       <HomeHero
         greeting={greetingByHour(new Date().getHours())}
         hasRecords={hasRecords}
-        onBrew={() => navigate('/brew')}
+        record={record}
+        onOpenCrate={() => setShowCrate(true)}
+        onPlay={() => record && play(record.play)}
+        onQuick={() => setShowQuickSheet(true)}
+        onStartBlank={() => navigate('/brew')}
         onCafe={() => navigate('/cafe')}
         onTaste={() => setShowTastingSheet(true)}
         onSettings={() => navigate('/settings')}
       />
-
-      {/* いつもの一杯（クイック記録） */}
-      {quickPresets.length > 0 && lastBrew && (
-        <button
-          type="button"
-          onClick={() => setShowQuickSheet(true)}
-          className="w-full min-h-11 bg-[#2E2018] rounded-xl px-4 py-2.5 flex items-center justify-between gap-3 active:opacity-80"
-        >
-          <span className="text-sm text-[#CE9C68] font-medium shrink-0">いつもの一杯</span>
-          <span className="text-xs text-[#A8916F] truncate">
-            {lastBrew.bean?.name ?? 'ホームブリュー'}
-            {lastBrew.brew.doseG != null && lastBrew.brew.waterG != null
-              ? ` · ${lastBrew.brew.doseG}g / ${lastBrew.brew.waterG}g`
-              : ''}
-          </span>
-        </button>
-      )}
 
       {/* 針を落とす一杯（評価待ちがあるときだけ）。「また、あのカフェの一杯」はカフェ記録の「過去の記録から始める」に任せる */}
       {latestPending && (
@@ -632,14 +621,26 @@ export default function HomePage() {
       )}
 
       {/* ─── クイック記録シート（いつもの一杯） ─── */}
-      {showQuickSheet && quickPresets.length > 0 && (
+      {showQuickSheet && record && (
         <QuickBrewSheet
-          presets={quickPresets}
+          presets={[record.preset]}
           recentIntakes={recentIntakes}
           saving={quickSaving}
           onSave={handleQuickSave}
-          onDetail={() => { setShowQuickSheet(false); navigate('/brew') }}
+          onDetail={() => { setShowQuickSheet(false); play(record.play) }}
           onClose={() => setShowQuickSheet(false)}
+        />
+      )}
+
+      {/* ─── レコード箱 ─── */}
+      {showCrate && (
+        <RecordCrateSheet
+          crate={crate}
+          selectedKey={record?.key}
+          onPick={(r: CrateRecord) => { setRecordKey(r.key); setShowCrate(false) }}
+          onLibrary={() => { setShowCrate(false); navigate('/library') }}
+          onStartBlank={() => { setShowCrate(false); navigate('/brew') }}
+          onClose={() => setShowCrate(false)}
         />
       )}
 

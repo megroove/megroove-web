@@ -134,7 +134,7 @@ export default function QuickBrewSheet({
         </button>
 
         <div className="flex items-baseline justify-between gap-3">
-          <h3 className="text-[#F7EFE6] font-semibold text-lg">いつもの一杯を記録</h3>
+          <h3 className="text-[#F7EFE6] font-semibold text-lg">この条件ですぐ記録</h3>
           <span className="text-xs text-[#6b5a4a] tabular-nums shrink-0">
             {now.getHours().toString().padStart(2, '0')}:{now.getMinutes().toString().padStart(2, '0')}
           </span>

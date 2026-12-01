@@ -21,7 +21,7 @@ const STEPS = [
   {
     visual: <span className="text-[#CE9C68]"><CupIcon size={64} strokeWidth={1.4} /></span>,
     title: '感想だけでも、淹れ方まででも',
-    body: '「飲んだ感想を残す」なら、星と味を選ぶだけですぐ記録できます。こだわりたい日は「淹れる」から。前回の条件が入った状態で始まり、変えたところだけ直せば完成です。',
+    body: '「飲んだ感想を残す」なら、星と味を選ぶだけですぐ記録できます。こだわりたい日は、盤をタップしてレコード箱からレシピや過去の一杯を選び「再生」。条件が入った状態で始まり、変えたところだけ直せば完成です。',
   },
   {
     visual: <span className="text-[#CE9C68]"><CafeIcon size={64} strokeWidth={1.4} /></span>,
