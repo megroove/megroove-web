@@ -36,7 +36,7 @@ interface Props {
   /** 盤の下に置く一言 */
   caption?: React.ReactNode
   /** 盤に乗っているレコードのレーベル。写真があれば写真、無ければ豆名と分量を印字。無ければアプリ名 */
-  label?: { photoUrl?: string; name: string; amounts?: string }
+  label?: { title: string; photoUrl?: string }
   /** 渡すと盤がボタンになる（レコード箱を開く） */
   onTap?: () => void
   tapLabel?: string
@@ -44,7 +44,7 @@ interface Props {
 
 export default function HomeTurntable({ armLifted = false, caption, label, onTap, tapLabel }: Props) {
   const id = useId()
-  const labelClipId = `${id}-label`
+  const grooveMaskId = `${id}-groove`
   const glowId = `${id}-glow`
   const discId = `${id}-disc`
 
@@ -78,7 +78,29 @@ export default function HomeTurntable({ armLifted = false, caption, label, onTap
         {/* 盤 */}
         <circle cx={DISC_CX} cy={DISC_CY} r={DISC_R} fill={`url(#${discId})`} />
 
-        {/* 溝。外周ほど間隔を詰めて、レコードらしい密度を出す */}
+        {/* 写真のレコード: 溝のある面（レーベルの外〜縁）に記録時の写真（無ければ豆の写真）を敷き、
+            暗い膜で盤らしい落ち着きを足してから、溝を薄く重ねる。レーベルは色も文字も変えない（§9 のコントラスト） */}
+        {label?.photoUrl && (
+          <>
+            <mask id={grooveMaskId}>
+              <circle cx={DISC_CX} cy={DISC_CY} r={DISC_R} fill="#fff" />
+              <circle cx={DISC_CX} cy={DISC_CY} r={54} fill="#000" />
+            </mask>
+            <g mask={`url(#${grooveMaskId})`}>
+              <image
+                href={label.photoUrl}
+                x={DISC_CX - DISC_R}
+                y={DISC_CY - DISC_R}
+                width={DISC_R * 2}
+                height={DISC_R * 2}
+                preserveAspectRatio="xMidYMid slice"
+              />
+              <circle cx={DISC_CX} cy={DISC_CY} r={DISC_R} fill="#0c0907" opacity="0.38" />
+            </g>
+          </>
+        )}
+
+        {/* 溝。外周ほど間隔を詰めて、レコードらしい密度を出す（写真の上では薄く重ねる） */}
         {[116, 110, 104, 98, 92, 85, 78, 70, 62, 54].map(r => (
           <circle
             key={r}
@@ -86,48 +108,33 @@ export default function HomeTurntable({ armLifted = false, caption, label, onTap
             cy={DISC_CY}
             r={r}
             fill="none"
-            stroke="#2b2320"
+            stroke={label?.photoUrl ? '#0c0907' : '#2b2320'}
+            strokeOpacity={label?.photoUrl ? 0.45 : 1}
             strokeWidth={r > 90 ? 1.6 : 1.2}
           />
         ))}
+        {label?.photoUrl && (
+          <circle cx={DISC_CX} cy={DISC_CY} r={DISC_R} fill="none" stroke="#0c0907" strokeWidth="3" />
+        )}
 
         {/* 中央レーベル。アプリ名はここに印字する（実際のレコードのレーベルと同じ考え方）。
             ヘッダーに見出しを置かなくて済むぶん、盤が上がり、下の情報が見えるようになる */}
         <circle cx={DISC_CX} cy={DISC_CY} r={54} fill="#9E4023" />
         <circle cx={DISC_CX} cy={DISC_CY} r={54} fill="none" stroke="#B0522F" strokeWidth="1" />
-        {label?.photoUrl ? (
-          // 写真のレーベル（ライブラリのジャケットと同じ写真）。文字は載せない＝写真の上の文字の読みにくさを持ち込まない
+        {label ? (
           <>
-            <clipPath id={labelClipId}>
-              <circle cx={DISC_CX} cy={DISC_CY} r={54} />
-            </clipPath>
-            <image
-              href={label.photoUrl}
-              x={DISC_CX - 54}
-              y={DISC_CY - 54}
-              width={108}
-              height={108}
-              preserveAspectRatio="xMidYMid slice"
-              clipPath={`url(#${labelClipId})`}
-            />
-            <circle cx={DISC_CX} cy={DISC_CY} r={54} fill="none" stroke="#B0522F" strokeWidth="1.5" />
-          </>
-        ) : label ? (
-          <>
-            <text x={DISC_CX} y={DISC_CY - 24} textAnchor="middle" fill="#F7EFE6" fontSize="8"
+            <text x={DISC_CX} y={DISC_CY - 22} textAnchor="middle" fill="#F7EFE6" fontSize="8"
               fontFamily="system-ui" fontWeight="700" opacity="0.8" letterSpacing="0.6">
               Megroove
             </text>
-            <text x={DISC_CX} y={DISC_CY + 1} textAnchor="middle" fill="#F7EFE6" fontSize="13"
+            <text x={DISC_CX} y={DISC_CY + 2} textAnchor="middle" fill="#F7EFE6" fontSize="13"
               fontFamily="system-ui" fontWeight="700">
-              {fitLabel(label.name)}
+              {fitLabel(label.title)}
             </text>
-            {label.amounts && (
-              <text x={DISC_CX} y={DISC_CY + 17} textAnchor="middle" fill="#F7EFE6" fontSize="9"
-                fontFamily="system-ui" opacity="0.85">
-                {label.amounts}
-              </text>
-            )}
+            <text x={DISC_CX} y={DISC_CY + 16} textAnchor="middle" fill="#F7EFE6" fontSize="6.5"
+              fontFamily="system-ui" opacity="0.72" letterSpacing="1.6">
+              SIDE A
+            </text>
           </>
         ) : (
           <>
