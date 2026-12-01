@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { MONETIZATION, parseMonetizationConfig, pickAffiliateItems, preferenceTags, type AffiliateItem } from './monetization'
+import {
+  MONETIZATION, affiliateReason, affiliateShopName, isAcceptableAffiliateUrl, parseMonetizationConfig,
+  pickAffiliateItems, preferenceTags, type AffiliateItem,
+} from './monetization'
 
-const item = (id: string, tags: string[]): AffiliateItem => ({ id, title: id, url: `https://example.com/${id}`, tags })
+const item = (id: string, tags: string[]): AffiliateItem => ({ id, linkText: id, url: `https://example.com/${id}`, tags })
 
 describe('parseMonetizationConfig', () => {
   it('出荷時の設定: 応援は https の URL だけ、アフィリエイトは出さない', () => {
@@ -12,13 +15,19 @@ describe('parseMonetizationConfig', () => {
     const c = parseMonetizationConfig({
       support: { url: 'http://ko-fi.com/x' },
       affiliate: { enabled: true, items: [
-        { id: 'a', title: 'A', url: 'https://example.com/a', tags: ['roast:light', 3] },
-        { id: 'b', title: 'B', url: 'javascript:alert(1)', tags: [] },
-        { title: 'C', url: 'https://example.com/c' },
+        { id: 'a', linkText: 'A', url: 'https://example.com/a', tags: ['roast:light', 3] },
+        { id: 'b', linkText: 'B', url: 'javascript:alert(1)', tags: [] },
+        { linkText: 'C', url: 'https://example.com/c' },
+        { id: 'd', linkText: '  ', url: 'https://example.com/d', tags: [] },
+        { id: 'e', linkText: 'E', url: 'http://example.com/e', tags: [] },
+        { id: 'f', linkText: 'F', url: 'http://hb.afl.rakuten.co.jp/ichiba/x/?pc=y', tags: ['roast:dark'] },
       ] },
     })
     expect(c.support.url).toBe('')
-    expect(c.affiliate.items).toEqual([{ id: 'a', title: 'A', description: undefined, url: 'https://example.com/a', tags: ['roast:light'] }])
+    expect(c.affiliate.items).toEqual([
+      { id: 'a', linkText: 'A', url: 'https://example.com/a', tags: ['roast:light'] },
+      { id: 'f', linkText: 'F', url: 'http://hb.afl.rakuten.co.jp/ichiba/x/?pc=y', tags: ['roast:dark'] },
+    ])
   })
   it('壊れた設定でも落ちない', () => {
     expect(parseMonetizationConfig(null)).toEqual({ support: { url: '', service: '' }, affiliate: { enabled: false, items: [] } })
@@ -41,11 +50,32 @@ describe('pickAffiliateItems', () => {
   const items = [item('a', ['roast:dark']), item('b', ['roast:light']), item('c', ['roast:light', 'country:エチオピア']), item('d', ['taste:acidity'])]
   it('重なりの多い順・同点は設定の順に最大2件', () => {
     const picked = pickAffiliateItems({ enabled: true, items }, ['roast:light', 'country:エチオピア', 'taste:acidity'])
-    expect(picked.map(i => i.id)).toEqual(['c', 'b'])
+    expect(picked.map(p => p.item.id)).toEqual(['c', 'b'])
+    expect(picked[0].matched).toEqual(['roast:light', 'country:エチオピア'])
   })
   it('無効・好みが無い・重ならないときは出さない', () => {
     expect(pickAffiliateItems({ enabled: false, items }, ['roast:light'])).toEqual([])
     expect(pickAffiliateItems({ enabled: true, items }, [])).toEqual([])
     expect(pickAffiliateItems({ enabled: true, items }, ['process:ハニー'])).toEqual([])
+  })
+})
+
+describe('楽天の規約に関わる判定', () => {
+  it('楽天の生成リンクだけは http も受け付ける（URL の書き換えは禁止のため）', () => {
+    expect(isAcceptableAffiliateUrl('https://hb.afl.rakuten.co.jp/ichiba/a/?pc=b')).toBe(true)
+    expect(isAcceptableAffiliateUrl('http://hb.afl.rakuten.co.jp/hgc/a/?pc=b')).toBe(true)
+    expect(isAcceptableAffiliateUrl('http://hb.afl.rakuten.co.jp.evil.example/x')).toBe(false)
+    expect(isAcceptableAffiliateUrl('http://example.com/x')).toBe(false)
+    expect(isAcceptableAffiliateUrl('javascript:alert(1)')).toBe(false)
+  })
+  it('リンク先が楽天市場だと示す', () => {
+    expect(affiliateShopName('https://hb.afl.rakuten.co.jp/ichiba/a/')).toBe('楽天市場')
+    expect(affiliateShopName('https://item.rakuten.co.jp/shop/x/')).toBe('楽天市場')
+    expect(affiliateShopName('https://example.com/x')).toBe('example.com')
+  })
+  it('説明は重なった好みだけから作り、商品の良さは語らない', () => {
+    expect(affiliateReason(['roast:light', 'country:エチオピア', 'taste:acidity'])).toBe('あなたの最近の好み（浅煎り・エチオピア・酸味）に重なります')
+    expect(affiliateReason(['process:ナチュラル'])).toBe('あなたの最近の好み（ナチュラル）に重なります')
+    expect(affiliateReason(['unknown:x', 'roast:'])).toBe('')
   })
 })

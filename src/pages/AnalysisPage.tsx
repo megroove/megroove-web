@@ -138,7 +138,7 @@ export default function AnalysisPage() {
   )
   const profile = useMemo(() => calcPreferenceProfile(samples, new Date()), [samples])
   // アフィリエイト枠（設定で無効なら空＝何も出ない）。今の好みのタグと重なるものだけ
-  const affiliateItems = useMemo(() => {
+  const affiliatePicks = useMemo(() => {
     if (!MONETIZATION.affiliate.enabled) return []
     const tags = preferenceTags({ ...profile.favorites, direction: currentPreference(samples, new Date())?.direction })
     return pickAffiliateItems(MONETIZATION.affiliate, tags)
@@ -271,7 +271,7 @@ export default function AnalysisPage() {
                 好みの移り変わりを重ねて表示します
               </p>
             )}
-            <AffiliatePicks items={affiliateItems} />
+            <AffiliatePicks picks={affiliatePicks} />
           </>
         ) : (
           <div className="py-8 flex flex-col items-center gap-2 text-center">
