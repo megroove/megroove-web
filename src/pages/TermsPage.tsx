@@ -63,7 +63,7 @@ export default function TermsPage() {
 
       <Section title="5. 外部サイトとアフィリエイトリンク">
         <p>
-          本アプリには外部サイトへのリンクがあり、「PR」と表示したものはアフィリエイトリンクです。
+          本アプリには外部サイトへのリンクがあり、「PR」と表示したものはアフィリエイトリンク（楽天アフィリエイト）です。
           リンク先の商品・サービスの内容や取引については、リンク先の事業者の責任となります。
         </p>
       </Section>
@@ -95,7 +95,7 @@ export default function TermsPage() {
         </p>
       </Section>
 
-      <p className="text-[10px] text-[#4a3a2a] text-center pb-2">制定日: 2026年11月16日</p>
+      <p className="text-[10px] text-[#4a3a2a] text-center pb-2">制定日: 2026年11月16日 ・ 改定日: 2026年12月2日（楽天アフィリエイトを明記）</p>
     </div>
   )
 }

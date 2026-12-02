@@ -2,6 +2,7 @@ import config from '../config/monetization.json'
 import type { RoastLevel } from '../db'
 import { ROAST_LEVEL_LABELS } from '../db/helpers'
 import type { RadarScores } from './analysis/RadarChart'
+import type { BeanPreference, PrefBucket } from './analysis/beanPreference'
 import { SCORE_KEYS, SCORE_LABELS, type ScoreKey } from './analysis/stats'
 
 // 収益化の土台（応援の入口とアフィリエイト枠）。中身は src/config/monetization.json で管理し、コードは変えない。
@@ -29,6 +30,11 @@ export interface AffiliateItem {
    *   taste:acidity|sweetness|bitterness|body|aftertaste（最近 ★4 以上で強まっている味）
    */
   tags: string[]
+  /**
+   * 好みに重なる商品が1つも無いときだけ1枠出す（飲み比べセットなど）。tags は持たせない。
+   * 同点の並びは設定の順なので、広く当たりやすい商品（4か国の福袋など）は後ろに置く
+   */
+  fallback?: boolean
 }
 
 export interface MonetizationConfig {
@@ -86,6 +92,7 @@ export function parseMonetizationConfig(raw: unknown): MonetizationConfig {
           url: x.url,
           ...(typeof x.rel === 'string' && x.rel.trim() ? { rel: x.rel } : {}),
           tags: Array.isArray(x.tags) ? x.tags.filter((t): t is string => typeof t === 'string') : [],
+          ...(x.fallback === true ? { fallback: true } : {}),
         }]
       }),
     },
@@ -122,21 +129,55 @@ export function preferenceTags(p: PreferenceTagsInput): string[] {
   return tags
 }
 
+/** 平均の星が最も高いもの（平均を出せるものだけ・同点は杯数の多い方） */
+function bestBucket(buckets: PrefBucket[]): string | undefined {
+  return buckets
+    .filter(b => b.avgRating !== null)
+    .sort((a, b) => b.avgRating! - a.avgRating! || b.count - a.count)[0]?.key
+}
+
+/**
+ * 「豆の好み」（星と豆の情報だけ）からタグを作る。カッピングを付けない人にも枠が出るように。
+ * 焙煎度・国・精製それぞれ、平均の星が最も高いもの
+ */
+export function beanPreferenceTags(pref: BeanPreference): string[] {
+  const tags: string[] = []
+  const roast = bestBucket(pref.roasts)
+  if (roast) tags.push(`roast:${roast}`)
+  const country = pref.topCountries[0]?.key
+  if (country) tags.push(`country:${country}`)
+  const process = bestBucket(pref.processes)
+  if (process) tags.push(`process:${process}`)
+  return tags
+}
+
+/** 2つの出どころのタグを重複なく合わせる（先に渡したものが先） */
+export function mergeTags(...lists: string[][]): string[] {
+  return [...new Set(lists.flat())]
+}
+
 export interface AffiliatePick {
   item: AffiliateItem
   /** 好みと重なった目印（好みの側の順） */
   matched: string[]
 }
 
-/** タグが1つ以上重なるものを、重なりの多い順（同点は設定の順）に最大 limit 件。無効なら空 */
+/**
+ * タグが1つ以上重なるものを、重なりの多い順（同点は設定の順）に最大 limit 件。
+ * 1つも重ならなければ fallback の商品を1件だけ。無効・好みがまだ無いときは空（記録の少ない人に広告だけを見せない）
+ */
 export function pickAffiliateItems(cfg: MonetizationConfig['affiliate'], tags: string[], limit = 2): AffiliatePick[] {
   if (!cfg.enabled || tags.length === 0) return []
-  return cfg.items
+  const picked = cfg.items
+    .filter(item => !item.fallback)
     .map((item, i) => ({ item, i, matched: tags.filter(t => item.tags.includes(t)) }))
     .filter(e => e.matched.length > 0)
     .sort((a, b) => b.matched.length - a.matched.length || a.i - b.i)
     .slice(0, limit)
     .map(({ item, matched }) => ({ item, matched }))
+  if (picked.length > 0) return picked
+  const fallback = cfg.items.find(item => item.fallback)
+  return fallback ? [{ item: fallback, matched: [] }] : []
 }
 
 function tagLabel(tag: string): string | undefined {
@@ -154,5 +195,5 @@ function tagLabel(tag: string): string | undefined {
 /** リンクの外に添える一文。重なった目印だけから作る（商品の良さは語らない） */
 export function affiliateReason(matched: string[]): string {
   const labels = matched.map(tagLabel).filter((l): l is string => !!l)
-  return labels.length > 0 ? `あなたの最近の好み（${labels.join('・')}）に重なります` : ''
+  return labels.length > 0 ? `あなたの好み（${labels.join('・')}）に重なります` : ''
 }

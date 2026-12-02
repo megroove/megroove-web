@@ -1,15 +1,23 @@
 import { describe, expect, it } from 'vitest'
 import {
   MONETIZATION, affiliateReason, affiliateShopName, isAcceptableAffiliateUrl, parseMonetizationConfig,
-  pickAffiliateItems, preferenceTags, type AffiliateItem,
+  beanPreferenceTags, mergeTags, pickAffiliateItems, preferenceTags, type AffiliateItem,
 } from './monetization'
 
 const item = (id: string, tags: string[]): AffiliateItem => ({ id, linkText: id, url: `https://example.com/${id}`, tags })
 
 describe('parseMonetizationConfig', () => {
-  it('出荷時の設定: 応援は https の URL だけ、アフィリエイトは出さない', () => {
+  it('出荷時の設定: 応援は https の URL だけ、アフィリエイトは楽天の生成リンクを rel 付きのまま', () => {
     expect(MONETIZATION.support.url).toMatch(/^(https:\/\/.+)?$/)
-    expect(MONETIZATION.affiliate.enabled).toBe(false)
+    for (const it of MONETIZATION.affiliate.items) {
+      expect(new URL(it.url).hostname).toBe('hb.afl.rakuten.co.jp')
+      expect(it.rel).toBe('nofollow sponsored noopener')
+      // 当たらないタグを入れない（好みの側が作る種類だけ）
+      for (const t of it.tags) expect(t).toMatch(/^(roast|country|process|taste):./)
+      // 飲み比べ枠はタグを持たない
+      if (it.fallback) expect(it.tags).toEqual([])
+    }
+    expect(MONETIZATION.affiliate.items.filter(i => i.fallback)).toHaveLength(1)
   })
   it('https 以外のリンクと欠けた項目は捨てる', () => {
     const c = parseMonetizationConfig({
@@ -61,6 +69,35 @@ describe('pickAffiliateItems', () => {
     expect(pickAffiliateItems({ enabled: true, items }, [])).toEqual([])
     expect(pickAffiliateItems({ enabled: true, items }, ['process:ハニー'])).toEqual([])
   })
+  it('飲み比べ枠は、好みはあるのに何も重ならないときだけ1件', () => {
+    const withFb = [...items, { ...item('fb', []), fallback: true }]
+    expect(pickAffiliateItems({ enabled: true, items: withFb }, ['process:ハニー'])).toEqual([{ item: withFb[4], matched: [] }])
+    expect(pickAffiliateItems({ enabled: true, items: withFb }, ['roast:dark']).map(p => p.item.id)).toEqual(['a'])
+    expect(pickAffiliateItems({ enabled: true, items: withFb }, [])).toEqual([])
+    expect(pickAffiliateItems({ enabled: false, items: withFb }, ['process:ハニー'])).toEqual([])
+  })
+})
+
+describe('beanPreferenceTags', () => {
+  const b = (key: string, count: number, avgRating: number | null) => ({ key, count, avgRating })
+  it('焙煎度・国・精製それぞれ平均の星が最も高いもの（同点は杯数・平均の無いものは使わない）', () => {
+    expect(beanPreferenceTags({
+      total: 10, regions: [], regionRadar: false, countryCount: 2, likedFlavors: [],
+      roasts: [b('light', 1, null), b('medium', 3, 4.2), b('dark', 5, 4.2)],
+      topCountries: [b('エチオピア', 3, 4.5), b('ブラジル', 2, 4)],
+      processes: [b('ナチュラル', 1, null)],
+    })).toEqual(['roast:dark', 'country:エチオピア'])
+  })
+  it('まだ平均を出せなければ空', () => {
+    expect(beanPreferenceTags({
+      total: 1, regions: [], regionRadar: false, countryCount: 0, likedFlavors: [],
+      roasts: [b('light', 1, null)], topCountries: [], processes: [],
+    })).toEqual([])
+  })
+  it('好みプロファイルのタグと重複なく合わせる', () => {
+    expect(mergeTags(['roast:light', 'taste:acidity'], ['roast:light', 'country:エチオピア']))
+      .toEqual(['roast:light', 'taste:acidity', 'country:エチオピア'])
+  })
 })
 
 describe('楽天の規約に関わる判定', () => {
@@ -77,8 +114,8 @@ describe('楽天の規約に関わる判定', () => {
     expect(affiliateShopName('https://example.com/x')).toBe('example.com')
   })
   it('説明は重なった好みだけから作り、商品の良さは語らない', () => {
-    expect(affiliateReason(['roast:light', 'country:エチオピア', 'taste:acidity'])).toBe('あなたの最近の好み（浅煎り・エチオピア・酸味）に重なります')
-    expect(affiliateReason(['process:ナチュラル'])).toBe('あなたの最近の好み（ナチュラル）に重なります')
+    expect(affiliateReason(['roast:light', 'country:エチオピア', 'taste:acidity'])).toBe('あなたの好み（浅煎り・エチオピア・酸味）に重なります')
+    expect(affiliateReason(['process:ナチュラル'])).toBe('あなたの好み（ナチュラル）に重なります')
     expect(affiliateReason(['unknown:x', 'roast:'])).toBe('')
   })
 })

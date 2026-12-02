@@ -48,9 +48,10 @@ export default function PrivacyPage() {
         </p>
         <p>
           ただし、分析画面の好みのプロファイルの下に、あなたの好みに合いそうな豆・道具の
-          <span className="text-[#F7EFE6] font-medium">アフィリエイトリンク（「PR」と表示します）</span>を出すことがあります。
+          <span className="text-[#F7EFE6] font-medium">アフィリエイトリンク（楽天アフィリエイト。「PR」と表示します）</span>を出すことがあります。
           表示は文字のリンクだけで、画像や計測用のタグを読み込まないため、表示しただけでは外部に何も送られません。
-          リンクを押すと移動先のサイトに移り、購入などがあった場合に本アプリの運営者が紹介料を受け取ることがあります。
+          リンクを押すと移動先のサイト（楽天市場）に移り、購入などがあった場合に本アプリの運営者が紹介料を受け取ることがあります。
+          紹介の記録のため、移動先では楽天グループ株式会社が Cookie を使用します（本アプリ自身は Cookie を使いません）。
         </p>
         <p>
           サービス改善のための利用状況の把握として、<span className="text-[#F7EFE6] font-medium">Cookieを使わない匿名のアクセス解析</span>
@@ -157,7 +158,7 @@ export default function PrivacyPage() {
         </p>
       </Section>
 
-      <p className="text-[10px] text-[#4a3a2a] text-center pb-2">制定日: 2026年7月9日 ・ 改定日: 2026年11月16日（豆ラベルの読み取り・アフィリエイトリンク・外部リンクを明記）</p>
+      <p className="text-[10px] text-[#4a3a2a] text-center pb-2">制定日: 2026年7月9日 ・ 改定日: 2026年12月2日（アフィリエイトが楽天アフィリエイトであることと、移動先での Cookie を明記）</p>
     </div>
   )
 }
