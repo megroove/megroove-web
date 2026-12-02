@@ -75,14 +75,14 @@ export default function WorldMap({ stamps, records, onOpenCountries }: Props) {
   const shapes = useMemo(() => COUNTRY_SHAPES.map((c, i) => {
     const coffee = c.id ? COUNTRY_BY_CODE.get(c.id) : undefined
     const stamp = coffee ? stampOf.get(coffee.name) : undefined
-    const fill = stamp ? '#993C1D' : coffee ? '#3d2b1f' : '#261a13'
+    // ブレンドだけの国は透かさず淡いコーラルで塗る（海が淡いブルーなので、透かすと白っぽく抜けて見える）
+    const fill = stamp ? (stamp.single ? '#993C1D' : '#C8866B') : coffee ? '#3d2b1f' : '#261a13'
     return (
       <path
         key={i}
         d={c.d}
         fill={fill}
-        fillOpacity={stamp && !stamp.single ? 0.4 : 1}
-        stroke={stamp && !stamp.single ? '#CE9C68' : '#140b06'}
+        stroke={stamp && !stamp.single ? '#5a2a14' : '#140b06'}
         strokeWidth={stamp && !stamp.single ? 1 : 0.6}
         strokeDasharray={stamp && !stamp.single ? '3 2' : undefined}
         vectorEffect="non-scaling-stroke"
@@ -135,7 +135,8 @@ export default function WorldMap({ stamps, records, onOpenCountries }: Props) {
           height: size.w ? size.w / aspectOf(viewKey) : undefined,
           aspectRatio: size.w ? undefined : `${aspectOf(viewKey)}`,
           transition: `height ${ZOOM_MS}ms ease-in-out`,
-          background: 'radial-gradient(120% 90% at 40% 35%, #1f130c 0%, #150c07 100%)' }}
+          // 海は淡いブルー（2026-12 ユーザー要望）。陸地の焦げ茶とコーラルが浮き立つ、少しくすんだ水色
+          background: 'radial-gradient(120% 90% at 40% 35%, #c3d8e0 0%, #a7c2cd 100%)' }}
         onPointerDown={() => setIntro(false)}
       >
         <svg
@@ -160,10 +161,10 @@ export default function WorldMap({ stamps, records, onOpenCountries }: Props) {
             </mask>
           </defs>
           {/* コーヒーベルト（北回帰線〜南回帰線）。豆はこの帯から来ている */}
-          <rect x={FRAME.x} y={beltTop} width={FRAME.w} height={beltH} fill="#CE9C68" fillOpacity="0.06" />
+          <rect x={FRAME.x} y={beltTop} width={FRAME.w} height={beltH} fill="#F7EFE6" fillOpacity="0.28" />
           {[beltTop, beltTop + beltH].map(y => (
             <line key={y} x1={FRAME.x} x2={FRAME.x + FRAME.w} y1={y} y2={y}
-              stroke="#CE9C68" strokeOpacity="0.22" strokeDasharray="4 4" vectorEffect="non-scaling-stroke" />
+              stroke="#4f6670" strokeOpacity="0.55" strokeDasharray="4 4" vectorEffect="non-scaling-stroke" />
           ))}
           <g clipPath="url(#passport-map-frame)" mask="url(#passport-map-fade)">{shapes}</g>
         </svg>
@@ -171,7 +172,7 @@ export default function WorldMap({ stamps, records, onOpenCountries }: Props) {
         {/* 帯の名前（全体のときだけ。寄ると邪魔になる） */}
         {viewKey === 'all' && size.w > 0 && (
           <span
-            className="absolute text-[9px] tracking-[0.2em] text-[#CE9C68]/70 pointer-events-none"
+            className="absolute text-[9px] font-semibold tracking-[0.2em] text-[#3d4f57] pointer-events-none"
             style={{ left: 8, top: toScreen(0, beltTop + beltH).y + 3 }}
           >
             COFFEE BELT
@@ -248,7 +249,7 @@ export default function WorldMap({ stamps, records, onOpenCountries }: Props) {
         })}
 
         {stamps.length === 0 && (
-          <p className="absolute inset-x-0 top-3 text-center text-xs text-[#A8916F] px-4">
+          <p className="absolute inset-x-0 top-3 text-center text-xs font-semibold text-[#2E2018] px-4">
             産地を記録すると、その国にジャケットが立ちます
           </p>
         )}
@@ -276,7 +277,7 @@ export default function WorldMap({ stamps, records, onOpenCountries }: Props) {
       {/* 凡例（色だけで語らない: 形と言葉を添える §9） */}
       <div className="flex flex-wrap gap-x-4 gap-y-1.5 text-[11px] text-[#A8916F]">
         <span className="flex items-center gap-1.5"><span className="w-3 h-3 rounded-sm bg-[#993C1D]" />シングルで味わった</span>
-        <span className="flex items-center gap-1.5"><span className="w-3 h-3 rounded-sm bg-[#993C1D]/40 border border-dashed border-[#CE9C68]" />ブレンドで出会った</span>
+        <span className="flex items-center gap-1.5"><span className="w-3 h-3 rounded-sm bg-[#C8866B] border border-dashed border-[#5a2a14]" />ブレンドで出会った</span>
         <span className="flex items-center gap-1.5"><span className="w-3 h-3 rounded-sm bg-[#3d2b1f]" />まだの生産国</span>
         <span className="w-full">ピンの頭の色は稀少度。ジャケットはその国でいちばん星の高い一杯です</span>
       </div>
