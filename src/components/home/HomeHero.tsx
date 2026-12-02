@@ -28,7 +28,7 @@ interface Props {
 // ホームの主役。盤（ターンテーブル）を大きく置き、「飲んだ感想を残す」を主CTAにする。
 // 盤は**レコード箱の入口**（2026-12 段階3）: タップで箱を開き、選んだレコードを盤に乗せて「再生」か「すぐ記録」。
 // 開いた時点で「前回と同じ」が乗っている（§2 前回値で埋まっている）。ふだんは針を上げて置いておき、
-// 「再生」で針を落として回し始めてから準備の画面へ（段階4。約0.9秒・タップで飛ばせる）。
+// 「再生」で針を落として回し始めてから準備の画面へ（段階4。約1.5秒・タップで飛ばせる）。
 // 「淹れる」ボタンと「いつもの一杯」ピルは盤に吸収した（再生＝淹れる／すぐ記録＝いつもの一杯）。
 export default function HomeHero({
   greeting, hasRecords, record, onOpenCrate, justSet = false, playing = false, onPlay, onQuick, onStartBlank, onCafe, onTaste, onSettings,
@@ -56,7 +56,8 @@ export default function HomeHero({
           settle={justSet}
           playing={playing}
           label={record ? { title: record.title, photoUrl: record.photoUrl } : undefined}
-          onTap={playing ? undefined : onOpenCrate}
+          // 再生中も button のまま（div に替えると盤ごと描き直され「乗せる」がもう一度走る）。再生中のタップは全面の「飛ばす」が受ける
+          onTap={onOpenCrate}
           tapLabel="レコード箱を開いて、今日の一杯を選ぶ"
           caption={record ? (
             <span className="flex items-baseline justify-between gap-2">

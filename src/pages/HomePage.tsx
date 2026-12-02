@@ -439,12 +439,13 @@ export default function HomePage() {
   const allRecords = [...crate.usual, ...(crate.best ? [crate.best] : []), ...crate.recipes, ...crate.past]
   const record = allRecords.find(r => r.key === recordKey) ?? crate.usual[0]
   const play = (p: CratePlay) => navigate('/brew', { state: p })
-  // 再生: 針を落とし（約0.5秒）、回り始めたところ（約0.9秒）で準備の画面へ。タップで飛ばせる・動きを減らす設定なら即座に
-  const PLAY_MS = 900
+  // 再生: 針を落とし（約0.5秒）、しばらく回したところ（約1.5秒）で準備の画面へ。タップで飛ばせる・動きを減らす設定なら即座に
+  const PLAY_MS = 1500
   const startPlay = () => {
     if (!record || playing) return
     if (prefersReducedMotion()) { play(record.play); return }
     playRef.current.target = record.play
+    setJustSet(false) // 「乗せる」は済んでいる。再生で盤を描き直しても繰り返さない
     setPlaying(true)
     playRef.current.timer = window.setTimeout(() => play(record.play), PLAY_MS)
   }
