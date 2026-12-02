@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from 'react'
+import { useState, useEffect, useMemo, useRef } from 'react'
 import type { Bean, Brew, CafeVisit, RoastLevel } from '../../db'
 import {
   getAllBeans, getAllBrews, getAllCafeVisits, putBean, deleteBean, newId, nowISO,
@@ -19,6 +19,8 @@ import { clearBeanDraft, loadBeanDraft, saveBeanDraft } from './beanDraft'
 import { beanYenPerGram, formatYen } from '../analysis/brewCost'
 import AffiliatePicks from '../analysis/AffiliatePicks'
 import { affiliatePicksFor } from '../analysis/affiliateTags'
+import type { AffiliatePick } from '../monetization'
+import { prefersReducedMotion } from '../motion'
 
 // AI が下書きに入れた欄の印（確かめてから保存してもらうため）
 function AiMark() {
@@ -537,8 +539,18 @@ export default function BeanTab() {
   const showToast = useToast()
   // 好みのタグにカフェ記録も効くので読む（アフィリエイト枠のためだけ）
   const [visits, setVisits] = useState<CafeVisit[]>([])
-  // この画面で豆を飲み切りにした直後か（次の豆を探す場面＝アフィリエイト枠を出す。画面を離れたら消える）
-  const [justFinished, setJustFinished] = useState(false)
+  // この画面で飲み切りにした直後の豆（次の豆を探す場面＝先頭に「次の豆」カード。取り消し・次の袋の登録・画面を離れると消える）
+  const [justFinished, setJustFinished] = useState<Bean | null>(null)
+  // 下の方の豆を飲み切ったとき、先頭の「次の豆」カードが画面外にならないよう、見えていなければ先頭へ戻す
+  // （押した行は「飲み切った豆」へ移って元の位置から消えるので、見ていた場所が動いても迷わない）
+  const nextCardRef = useRef<HTMLElement>(null)
+  useEffect(() => {
+    const el = nextCardRef.current
+    if (!justFinished || !el) return
+    if (el.getBoundingClientRect().top < 0) {
+      el.scrollIntoView({ block: 'start', behavior: prefersReducedMotion() ? 'auto' : 'smooth' })
+    }
+  }, [justFinished])
 
   useEffect(() => {
     getAllBeans().then(setBeans).catch(() => {})
@@ -553,8 +565,9 @@ export default function BeanTab() {
   }
 
   const handleSave = (bean: Bean, finishedPrevious?: Bean) => {
-    // 編集で飲み切りにした・買い直しで前の袋を飲み切りにした
-    if (finishedPrevious || (bean.finishedAt && !beans.find(b => b.id === bean.id)?.finishedAt)) setJustFinished(true)
+    const existing = beans.find(b => b.id === bean.id)
+    if (!existing) setJustFinished(null) // 新しい袋を登録した＝次の豆はもう決まった（買い直しも含む）
+    else if (bean.finishedAt && !existing.finishedAt) setJustFinished(bean) // 編集で飲み切りにした
     setBeans(prev => {
       let next = upsert(prev, bean)
       if (finishedPrevious) next = upsert(next, finishedPrevious)
@@ -600,13 +613,13 @@ export default function BeanTab() {
       return
     }
     setBeans(prev => upsert(prev, finished))
-    setJustFinished(true)
+    setJustFinished(finished)
     showToast(`「${bean.name}」を飲み切りにしました`, {
       action: {
         label: '取り消す',
         onClick: () => {
           putBean(bean)
-            .then(() => { setBeans(prev => upsert(prev, bean)); setJustFinished(false) })
+            .then(() => { setBeans(prev => upsert(prev, bean)); setJustFinished(null) })
             .catch(() => showToast('取り消しに失敗しました', { type: 'error' }))
         },
       },
@@ -615,8 +628,12 @@ export default function BeanTab() {
 
   const activeBeans   = beans.filter(b => !b.finishedAt)
   const finishedBeans = beans.filter(b => Boolean(b.finishedAt))
-  // 次の豆を探す場面（開封中の袋が無い／飲み切った直後）だけアフィリエイト枠を出す。ふだんのストックには出さない
-  const nextBeanScene = (activeBeans.length === 0 && finishedBeans.length > 0) || justFinished
+  // 次の豆を探す場面（開封中の袋が無い／飲み切った直後）だけ、一覧の先頭に「次の豆」カードを出す。ふだんのストックには出さない
+  const nextBeanScene = (activeBeans.length === 0 && finishedBeans.length > 0) || justFinished !== null
+  // 買い直しの候補: 直後ならその豆、そうでなければいちばん最近飲み切った豆
+  const lastFinished = justFinished
+    ?? [...finishedBeans].sort((a, b) => (b.finishedAt ?? '').localeCompare(a.finishedAt ?? ''))[0]
+    ?? null
   const affiliatePicks = useMemo(
     () => (nextBeanScene ? affiliatePicksFor(brews, visits, beans, new Date()) : []),
     [nextBeanScene, brews, visits, beans],
@@ -639,6 +656,16 @@ export default function BeanTab() {
         />
       ) : (
         <div className="flex flex-col gap-3 mb-4">
+          {nextBeanScene && (
+            <NextBeanCard
+              cardRef={nextCardRef}
+              finished={lastFinished}
+              justFinished={justFinished !== null}
+              picks={affiliatePicks}
+              onRepurchase={lastFinished ? () => { setEditing(lastFinished); setRepurchasing(lastFinished) } : undefined}
+              onAddNew={() => setEditing('new')}
+            />
+          )}
           {activeBeans.map(bean => (
             <BeanRow
               key={bean.id}
@@ -675,11 +702,6 @@ export default function BeanTab() {
         ＋ 豆を追加
       </button>
 
-      {/* 自分で豆を足す道を先に置き、その下に（ROADMAP のアンチゴールの例外条件） */}
-      <div className="mt-4">
-        <AffiliatePicks picks={affiliatePicks} heading="次の豆を探すなら" />
-      </div>
-
       <ModalSheet open={editing !== null}>
         <BeanForm
           // 買い直し中は initial を渡さない（新しい袋を作るため）
@@ -706,5 +728,49 @@ export default function BeanTab() {
         />
       </ModalSheet>
     </div>
+  )
+}
+
+/**
+ * 次の豆を探す場面（開封中の袋が無い／この画面で飲み切った直後）に、一覧の先頭に出すカード。
+ * 自分の道（買い直す・別の豆を追加）を先に置き、アフィリエイト（PR）はその下に添える
+ * （ROADMAP のアンチゴールの例外条件。トースト・ポップアップには出さない）
+ */
+function NextBeanCard({ cardRef, finished, justFinished, picks, onRepurchase, onAddNew }: {
+  cardRef: React.Ref<HTMLElement>
+  finished: Bean | null
+  justFinished: boolean
+  picks: AffiliatePick[]
+  onRepurchase?: () => void
+  onAddNew: () => void
+}) {
+  return (
+    <section ref={cardRef} className="shrink-0 scroll-mt-4 bg-[#2E2018] rounded-xl p-5 flex flex-col gap-4 border border-[#993C1D]/40">
+      <div className="flex flex-col gap-1">
+        <h3 className="text-sm font-semibold text-[#CE9C68]">次の豆</h3>
+        <p className="text-sm text-[#F7EFE6]">
+          {justFinished && finished ? `「${finished.name}」を飲み切りました` : '開封中の豆がありません'}
+        </p>
+      </div>
+      <div className="flex gap-2">
+        {onRepurchase && finished && (
+          <button
+            type="button"
+            onClick={onRepurchase}
+            className="flex-1 min-h-11 rounded-xl bg-[#993C1D] text-[#F7EFE6] text-sm font-semibold px-3 active:scale-[0.98] transition-transform"
+          >
+            同じ豆を買い直す
+          </button>
+        )}
+        <button
+          type="button"
+          onClick={onAddNew}
+          className="flex-1 min-h-11 rounded-xl bg-[#4a3828] text-[#F7EFE6] text-sm font-semibold px-3 active:scale-[0.98] transition-transform"
+        >
+          ＋ 別の豆を追加
+        </button>
+      </div>
+      <AffiliatePicks picks={picks} heading="次の豆を探すなら" inset />
+    </section>
   )
 }

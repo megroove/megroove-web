@@ -9,14 +9,14 @@ import { affiliateReason, affiliateShopName, type AffiliatePick } from '../monet
 // 見た目と押せる広さは外側の枠の CSS で整える。
 // リンクの文字は商品名だけ。説明（好みとの重なり）とリンク先の名前はリンクの外に出す。
 //
-// 単独のカードとして置く。heading: 見出しを場所に合わせて変える（ストックは「次の豆を探すなら」）。「PR」と「広告を含みます」は常に付ける
-export default function AffiliatePicks({ picks, heading }: { picks: AffiliatePick[]; heading?: string }) {
+// 既定は単独のカード。inset はカードの中に区切り線付きで置く（ストックの「次の豆」カード）。heading: 見出しを場所に合わせて変える（ストックは「次の豆を探すなら」）。「PR」と「広告を含みます」は常に付ける
+export default function AffiliatePicks({ picks, heading, inset = false }: { picks: AffiliatePick[]; heading?: string; inset?: boolean }) {
   if (picks.length === 0) return null
   // 好みに重なる商品が無いときの飲み比べ枠（fallback）は、「好みに合いそう」とは言わない
   const title = heading
     ?? (picks.every(p => p.item.fallback) ? 'いろいろ飲み比べたいときの豆' : 'あなたの好みに合いそうな豆')
   return (
-    <div className="w-full flex flex-col gap-2.5 bg-[#2E2018] rounded-xl p-5">
+    <div className={`w-full flex flex-col gap-2.5 ${inset ? 'border-t border-[#3e3020] pt-4' : 'bg-[#2E2018] rounded-xl p-5'}`}>
       <div className="flex items-center gap-2">
         <span className="text-[10px] font-semibold text-[#F7EFE6] border border-[#A8916F] rounded px-1.5 py-0.5">PR</span>
         <p className="text-xs text-[#A8916F]">{title}（広告・アフィリエイトを含みます）</p>
