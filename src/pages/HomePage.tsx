@@ -8,7 +8,8 @@ import SaveAnimation from '../components/brew/SaveAnimation'
 import QuickBrewSheet from '../components/brew/QuickBrewSheet'
 import TastingSheet from '../components/home/TastingSheet'
 import RecordCrateSheet from '../components/home/RecordCrateSheet'
-import { prefersReducedMotion } from '../components/motion'
+import { prefersReducedMotion, REVEAL_MS } from '../components/motion'
+import DiscReveal from '../components/home/DiscReveal'
 import { buildCrate, type Crate, type CrateRecord, type CratePlay } from '../components/home/crate'
 import { toTastingBrew, toTastingVisit, type TastingInput } from '../components/home/tastingRecord'
 import HomeHero from '../components/home/HomeHero'
@@ -76,8 +77,9 @@ export default function HomePage() {
   // 段階4の演出: 箱から選んだ直後（乗せる）／再生中（針を落とす→準備の画面へ）
   const [justSet, setJustSet] = useState(false)
   const [playing, setPlaying] = useState(false)
-  const playRef = useRef<{ timer?: number; target?: CratePlay }>({})
-  useEffect(() => () => window.clearTimeout(playRef.current.timer), [])
+  const [reveal, setReveal] = useState<{ x: number; y: number } | undefined>()
+  const playRef = useRef<{ timers: number[]; target?: CratePlay }>({ timers: [] })
+  useEffect(() => () => playRef.current.timers.forEach(t => window.clearTimeout(t)), [])
   const [quickSaving, setQuickSaving] = useState(false)
   const [showQuickAnim, setShowQuickAnim] = useState(false)
   const [quickSavedRated, setQuickSavedRated] = useState(true) // 演出の出し分け（星ありはフル）
@@ -438,8 +440,9 @@ export default function HomePage() {
   // 盤に乗っているレコード。選んだものが箱から消えたら（削除など）「前回と同じ」に戻す
   const allRecords = [...crate.usual, ...(crate.best ? [crate.best] : []), ...crate.recipes, ...crate.past]
   const record = allRecords.find(r => r.key === recordKey) ?? crate.usual[0]
-  const play = (p: CratePlay) => navigate('/brew', { state: p })
-  // 再生: 針を落とし（約0.5秒）、しばらく回したところ（約1.5秒）で準備の画面へ。タップで飛ばせる・動きを減らす設定なら即座に
+  const play = (p: CratePlay, enter?: 'disc') => navigate('/brew', { state: enter ? { ...p, enter } : p })
+  // 再生: 針を落とし（約0.5秒）、回り始めた盤の中へ入って（最後の0.45秒）、約1.5秒で準備の画面へ。
+  // タップで飛ばせる・動きを減らす設定なら即座に
   const PLAY_MS = 1500
   const startPlay = () => {
     if (!record || playing) return
@@ -447,12 +450,23 @@ export default function HomePage() {
     playRef.current.target = record.play
     setJustSet(false) // 「乗せる」は済んでいる。再生で盤を描き直しても繰り返さない
     setPlaying(true)
-    playRef.current.timer = window.setTimeout(() => play(record.play), PLAY_MS)
+    const target = record.play
+    playRef.current.timers = [
+      window.setTimeout(() => {
+        // 盤の中心（画面上の位置）から広げる。盤が見つからなければ画面の中央
+        const svg = document.querySelector<SVGSVGElement>('svg[data-disc-x]')
+        const r = svg?.getBoundingClientRect()
+        setReveal(r
+          ? { x: r.left + r.width * Number(svg!.dataset.discX), y: r.top + r.height * Number(svg!.dataset.discY) }
+          : { x: window.innerWidth / 2, y: window.innerHeight / 2 })
+      }, PLAY_MS - REVEAL_MS),
+      window.setTimeout(() => play(target, 'disc'), PLAY_MS),
+    ]
   }
   const skipPlay = () => {
     const target = playRef.current.target
     if (!target) return
-    window.clearTimeout(playRef.current.timer)
+    playRef.current.timers.forEach(t => window.clearTimeout(t))
     playRef.current.target = undefined
     play(target)
   }
@@ -656,6 +670,8 @@ export default function HomePage() {
           onClose={() => setShowQuickSheet(false)}
         />
       )}
+
+      {reveal && <DiscReveal x={reveal.x} y={reveal.y} />}
 
       {/* 再生の演出中は全面をタップで飛ばせる（待たせない） */}
       {playing && (

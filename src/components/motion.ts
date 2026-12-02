@@ -7,3 +7,6 @@ export function prefersReducedMotion(): boolean {
     return false
   }
 }
+
+/** 「再生」の締め（盤の中へ入る＝`home/DiscReveal`）の長さ */
+export const REVEAL_MS = 450

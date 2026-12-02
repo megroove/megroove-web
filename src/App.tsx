@@ -48,7 +48,11 @@ function AppRoutes() {
     // pathname を key にして遷移ごとにフェードインさせる。
     // ErrorBoundary も内側に置くことで、ある画面が落ちても別タブに移れば自動復帰する。
     // min-h-0 で、各ページの内部スクロール（overflow-y-auto）が固定高フレックス内で効くようにする。
-    <div key={location.pathname} className="page-enter flex flex-col flex-1 min-h-0">
+    // ホームの「再生」から来たときだけ、盤の中から浮かび上がる（DiscReveal の続き）
+    <div
+      key={location.pathname}
+      className={`${(location.state as { enter?: string } | null)?.enter === 'disc' ? 'disc-enter' : 'page-enter'} flex flex-col flex-1 min-h-0`}
+    >
       <ErrorBoundary>
       <Routes>
         <Route path="/"                element={<HomePage />} />

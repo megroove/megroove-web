@@ -70,7 +70,8 @@ export default function HomeTurntable({
           'radial-gradient(120% 90% at 35% 30%, #3a2519 0%, #2a1911 45%, #1f120c 100%)',
       }}
     >
-      <svg viewBox="0 0 360 252" className="w-full block" aria-hidden>
+      {/* data-disc-*: 盤の中心の位置（枠に対する割合）。「再生」の締めで、ここから盤の中へ入る */}
+      <svg viewBox="0 0 360 252" className="w-full block" aria-hidden data-disc-x={DISC_CX / 360} data-disc-y={DISC_CY / 252}>
         <defs>
           {/* 盤の奥から差す淡い光。世界観の落ち着きを崩さない程度に弱く */}
           <radialGradient id={glowId} cx="50%" cy="50%" r="50%">

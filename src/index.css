@@ -71,6 +71,15 @@
 .page-enter {
   animation: page-enter 0.22s ease-out;
 }
+/* ホームの「再生」から準備の画面へ: 盤の中から浮かび上がる */
+@keyframes disc-enter {
+  from { opacity: 0; transform: scale(0.94); }
+  to   { opacity: 1; transform: scale(1); }
+}
+.disc-enter {
+  animation: disc-enter 0.38s cubic-bezier(0.2, 0.7, 0.3, 1);
+  transform-origin: 50% 35%;
+}
 
 /* データ読込中のスケルトン */
 .skeleton {
