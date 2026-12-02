@@ -19,6 +19,11 @@ export interface AffiliateItem {
   /** 楽天が生成した href をそのまま（書き換え禁止） */
   url: string
   /**
+   * 楽天が生成した a タグの rel をそのまま（足す・消す・変えるのは禁止）。
+   * 2026-12 時点の「テキストのみ」は `nofollow sponsored noopener` を付けて出してくる。生成された HTML に無ければ空
+   */
+  rel?: string
+  /**
    * 好みと照らし合わせるタグ。書式:
    *   roast:light|light-medium|medium|medium-dark|dark ／ country:エチオピア ／ process:ナチュラル ／
    *   taste:acidity|sweetness|bitterness|body|aftertaste（最近 ★4 以上で強まっている味）
@@ -79,6 +84,7 @@ export function parseMonetizationConfig(raw: unknown): MonetizationConfig {
           id: x.id,
           linkText: x.linkText,
           url: x.url,
+          ...(typeof x.rel === 'string' && x.rel.trim() ? { rel: x.rel } : {}),
           tags: Array.isArray(x.tags) ? x.tags.filter((t): t is string => typeof t === 'string') : [],
         }]
       }),

@@ -4,8 +4,9 @@ import { affiliateReason, affiliateShopName, type AffiliatePick } from '../monet
 // 文字のリンクだけ＝画像やタグを読み込まない。
 //
 // 楽天アフィリエイトの規約: 生成された a タグに属性を足す・消す・変えることは禁止。
-// なので a タグは楽天の「テキストのみ」と同じ href / target / style だけで出し、rel も class も付けない
-// （rel="noreferrer" はリファラを隠す行為にも当たる）。見た目と押せる広さは外側の枠の CSS で整える。
+// なので a タグは楽天の「テキストのみ」が出した属性（href / target / rel / style）だけを**そのまま**出し、class などは付けない。
+// rel は生成されたものを設定に写してそのまま出す（2026-12 時点は "nofollow sponsored noopener"。勝手に noreferrer 等を足さない）。
+// 見た目と押せる広さは外側の枠の CSS で整える。
 // リンクの文字は商品名だけ。説明（好みとの重なり）とリンク先の名前はリンクの外に出す。
 export default function AffiliatePicks({ picks }: { picks: AffiliatePick[] }) {
   if (picks.length === 0) return null
@@ -23,7 +24,7 @@ export default function AffiliatePicks({ picks }: { picks: AffiliatePick[] }) {
             key={item.id}
             className="bg-[#1a0a05] rounded-xl px-4 pb-3 text-sm text-[#F7EFE6] [&_a]:block [&_a]:pt-3 [&_a]:pb-1 [&_a]:min-h-11 [&_a]:underline [&_a]:underline-offset-4 [&_a]:decoration-[#A8916F] [&_a:active]:opacity-80"
           >
-            <a href={item.url} target="_blank" style={{ wordWrap: 'break-word' }}>{item.linkText}</a>
+            <a href={item.url} target="_blank" rel={item.rel} style={{ wordWrap: 'break-word' }}>{item.linkText}</a>
             <p className="text-xs text-[#A8916F]">
               {shop && <span className="text-[#F7EFE6]">{shop}の商品ページへ ↗</span>}
               {shop && reason && ' ・ '}

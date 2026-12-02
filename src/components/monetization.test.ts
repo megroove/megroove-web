@@ -21,12 +21,15 @@ describe('parseMonetizationConfig', () => {
         { id: 'd', linkText: '  ', url: 'https://example.com/d', tags: [] },
         { id: 'e', linkText: 'E', url: 'http://example.com/e', tags: [] },
         { id: 'f', linkText: 'F', url: 'http://hb.afl.rakuten.co.jp/ichiba/x/?pc=y', tags: ['roast:dark'] },
+        { id: 'g', linkText: 'G', url: 'https://hb.afl.rakuten.co.jp/ichiba/g/?pc=z', rel: 'nofollow sponsored noopener', tags: [] },
       ] },
     })
     expect(c.support.url).toBe('')
     expect(c.affiliate.items).toEqual([
       { id: 'a', linkText: 'A', url: 'https://example.com/a', tags: ['roast:light'] },
       { id: 'f', linkText: 'F', url: 'http://hb.afl.rakuten.co.jp/ichiba/x/?pc=y', tags: ['roast:dark'] },
+      // rel は生成されたまま残す（規約: 属性を消さない・変えない）
+      { id: 'g', linkText: 'G', url: 'https://hb.afl.rakuten.co.jp/ichiba/g/?pc=z', rel: 'nofollow sponsored noopener', tags: [] },
     ])
   })
   it('壊れた設定でも落ちない', () => {
