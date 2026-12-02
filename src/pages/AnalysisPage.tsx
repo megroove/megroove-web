@@ -9,13 +9,13 @@ import BeanPreferenceCard from '../components/analysis/BeanPreferenceCard'
 import { calcBeanPreference } from '../components/analysis/beanPreference'
 import RadarChart from '../components/analysis/RadarChart'
 import AffiliatePicks from '../components/analysis/AffiliatePicks'
-import { MONETIZATION, beanPreferenceTags, mergeTags, pickAffiliateItems, preferenceTags } from '../components/monetization'
+import { affiliatePicksFor } from '../components/analysis/affiliateTags'
 import { calcRepeatBeans } from '../components/analysis/repeatBeans'
 import { jacketColor } from '../components/library/jacketColor'
 import TrendChart from '../components/analysis/TrendChart'
 import AgingWindowCard from '../components/analysis/AgingWindowCard'
 import {
-  calcPreferenceProfile, changeMessage, collectTasteSamples, currentPreference, PREFERENCE_DEFAULTS,
+  calcPreferenceProfile, changeMessage, collectTasteSamples, PREFERENCE_DEFAULTS,
 } from '../components/analysis/preferenceProfile'
 import {
   generateInsight, rankBrews,
@@ -181,16 +181,11 @@ export default function AnalysisPage() {
     () => calcBeanPreference(brews, visits, [...beanMap.values()]),
     [brews, visits, beanMap],
   )
-  // アフィリエイト枠（設定で無効なら空＝何も出ない）。今の好みのタグと重なるものだけ。
-  // 好みは2つの出どころを合わせる: 好みプロファイル（カッピング付き）＋豆の好み（星と豆だけ＝感想だけの人にも効く）
-  const affiliatePicks = useMemo(() => {
-    if (!MONETIZATION.affiliate.enabled) return []
-    const tags = mergeTags(
-      preferenceTags({ ...profile.favorites, direction: currentPreference(samples, new Date())?.direction }),
-      beanPreferenceTags(beanPref),
-    )
-    return pickAffiliateItems(MONETIZATION.affiliate, tags)
-  }, [samples, profile.favorites, beanPref])
+  // アフィリエイト枠（設定で無効なら空＝何も出ない）。今の好みのタグと重なるものだけ（affiliateTags.ts）
+  const affiliatePicks = useMemo(
+    () => affiliatePicksFor(brews, visits, [...beanMap.values()], new Date()),
+    [brews, visits, beanMap],
+  )
   const trend          = useMemo(() => calcMonthlyTrend(brews, visits, trendMonths), [brews, visits, trendMonths])
   const hasTrendData   = useMemo(() => trend.some(m => m.cups > 0), [trend])
   const beanStats      = useMemo(() => calcBeanStats(brews).slice(0, 5), [brews])
@@ -247,6 +242,8 @@ export default function AnalysisPage() {
 
       {/* 豆の好み（星と豆の情報だけで作る。感想だけ記録する人にも最初に結果が見えるよう先頭に置く） */}
       <BeanPreferenceCard pref={beanPref} />
+      {/* アフィリエイト（PR）。好みの集計のすぐ下＝「この好みだから、この豆」と読める位置（ROADMAP のアンチゴールの例外条件①） */}
+      <AffiliatePicks picks={affiliatePicks} />
 
       {/* 好みのレーダーチャート（好みプロファイル）。以前＝A面（点線）／最近＝B面（実線） */}
       <section className="bg-[#2E2018] rounded-xl p-5 flex flex-col items-center gap-4">
@@ -329,8 +326,6 @@ export default function AnalysisPage() {
             )}
           </div>
         )}
-        {/* カッピングがまだ足りなくても、豆の好みから出せる（空状態の下にも置く） */}
-        <AffiliatePicks picks={affiliatePicks} />
       </section>
 
       {/* あなたのゴールデンレシピ（生涯ベストの一杯 + ★4以上の傾向） */}

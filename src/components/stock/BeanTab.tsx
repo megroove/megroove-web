@@ -1,7 +1,7 @@
-import { useState, useEffect } from 'react'
-import type { Bean, Brew, RoastLevel } from '../../db'
+import { useState, useEffect, useMemo } from 'react'
+import type { Bean, Brew, CafeVisit, RoastLevel } from '../../db'
 import {
-  getAllBeans, getAllBrews, putBean, deleteBean, newId, nowISO,
+  getAllBeans, getAllBrews, getAllCafeVisits, putBean, deleteBean, newId, nowISO,
   ROAST_LEVEL_LABELS, daysSinceRoast, formatBeanRemaining,
   withSaveTimeout, saveErrorMessage, isBlendBean, beanLineageId, beanBagNumber,
   splitNotes, formatBrewGuide,
@@ -17,6 +17,8 @@ import { applyLabelToForm, type BeanLabelResult, type LabelFieldKey } from './la
 import { isLabelScanEnabled } from './labelScanClient'
 import { clearBeanDraft, loadBeanDraft, saveBeanDraft } from './beanDraft'
 import { beanYenPerGram, formatYen } from '../analysis/brewCost'
+import AffiliatePicks from '../analysis/AffiliatePicks'
+import { affiliatePicksFor } from '../analysis/affiliateTags'
 
 // AI が下書きに入れた欄の印（確かめてから保存してもらうため）
 function AiMark() {
@@ -533,10 +535,15 @@ export default function BeanTab() {
   // 「消して最初から」でフォームを作り直すための番号
   const [newFormKey, setNewFormKey] = useState(0)
   const showToast = useToast()
+  // 好みのタグにカフェ記録も効くので読む（アフィリエイト枠のためだけ）
+  const [visits, setVisits] = useState<CafeVisit[]>([])
+  // この画面で豆を飲み切りにした直後か（次の豆を探す場面＝アフィリエイト枠を出す。画面を離れたら消える）
+  const [justFinished, setJustFinished] = useState(false)
 
   useEffect(() => {
     getAllBeans().then(setBeans).catch(() => {})
     getAllBrews().then(setBrews).catch(() => {})
+    getAllCafeVisits().then(setVisits).catch(() => {})
   }, [])
 
   const upsert = (list: Bean[], bean: Bean) => {
@@ -546,6 +553,8 @@ export default function BeanTab() {
   }
 
   const handleSave = (bean: Bean, finishedPrevious?: Bean) => {
+    // 編集で飲み切りにした・買い直しで前の袋を飲み切りにした
+    if (finishedPrevious || (bean.finishedAt && !beans.find(b => b.id === bean.id)?.finishedAt)) setJustFinished(true)
     setBeans(prev => {
       let next = upsert(prev, bean)
       if (finishedPrevious) next = upsert(next, finishedPrevious)
@@ -591,12 +600,13 @@ export default function BeanTab() {
       return
     }
     setBeans(prev => upsert(prev, finished))
+    setJustFinished(true)
     showToast(`「${bean.name}」を飲み切りにしました`, {
       action: {
         label: '取り消す',
         onClick: () => {
           putBean(bean)
-            .then(() => setBeans(prev => upsert(prev, bean)))
+            .then(() => { setBeans(prev => upsert(prev, bean)); setJustFinished(false) })
             .catch(() => showToast('取り消しに失敗しました', { type: 'error' }))
         },
       },
@@ -605,6 +615,12 @@ export default function BeanTab() {
 
   const activeBeans   = beans.filter(b => !b.finishedAt)
   const finishedBeans = beans.filter(b => Boolean(b.finishedAt))
+  // 次の豆を探す場面（開封中の袋が無い／飲み切った直後）だけアフィリエイト枠を出す。ふだんのストックには出さない
+  const nextBeanScene = (activeBeans.length === 0 && finishedBeans.length > 0) || justFinished
+  const affiliatePicks = useMemo(
+    () => (nextBeanScene ? affiliatePicksFor(brews, visits, beans, new Date()) : []),
+    [nextBeanScene, brews, visits, beans],
+  )
   // 産地・農園・品種のユーザー履歴（新しく登録した豆を優先）
   const newestFirst = [...beans].reverse()
   const pick = (get: (b: Bean) => string | undefined) =>
@@ -658,6 +674,11 @@ export default function BeanTab() {
       >
         ＋ 豆を追加
       </button>
+
+      {/* 自分で豆を足す道を先に置き、その下に（ROADMAP のアンチゴールの例外条件） */}
+      <div className="mt-4">
+        <AffiliatePicks picks={affiliatePicks} heading="次の豆を探すなら" />
+      </div>
 
       <ModalSheet open={editing !== null}>
         <BeanForm
