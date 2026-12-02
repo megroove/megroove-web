@@ -129,14 +129,15 @@ export default function WorldMap({ stamps, records, onOpenCountries }: Props) {
     <div className="flex flex-col gap-3">
       <div
         ref={wrapRef}
-        className="relative isolate w-full rounded-2xl overflow-hidden border border-[#3a2a1e]/60"
+        // 画面の端から端まで使う（左右の余白ぶん地図を大きく）
+        className="relative isolate -mx-4 w-[calc(100%+2rem)] overflow-hidden border-y border-[#3a2a1e]/60"
         style={{
           // 全体は横長の帯、地域は 16:10。高さは滑らかに変わる（寄るアニメーションと同じ長さ）
           height: size.w ? size.w / aspectOf(viewKey) : undefined,
           aspectRatio: size.w ? undefined : `${aspectOf(viewKey)}`,
           transition: `height ${ZOOM_MS}ms ease-in-out`,
-          // 海は淡いブルー（2026-12 ユーザー要望）。陸地の焦げ茶とコーラルが浮き立つ、少しくすんだ水色
-          background: 'radial-gradient(120% 90% at 40% 35%, #c3d8e0 0%, #a7c2cd 100%)' }}
+          // 海は淡いブルー（2026-12 ユーザー要望で一段濃く）。陸地の焦げ茶とコーラルが浮き立つ、少しくすんだ水色
+          background: 'radial-gradient(120% 90% at 40% 35%, #a6c2ce 0%, #87a8b7 100%)' }}
         onPointerDown={() => setIntro(false)}
       >
         <svg
@@ -189,10 +190,12 @@ export default function WorldMap({ stamps, records, onOpenCountries }: Props) {
           const label = c.keys.length > 1
             ? `${c.keys.join('・')}（${c.keys.length}か国・${count}杯）`
             : `${lead.country} ${count}杯${blendOnly ? '（ブレンドで出会った）' : ''}`
-          const stem = stemPx
-          // ジャケットは枠の内側に収める（端の国＝ハワイ等）。ピンだけは本来の位置に残す
+          // ジャケットは枠の内側に収める（端の国＝ハワイ等）。ピンだけは本来の位置に残す。
+          // 上端に当たるときは支柱を縮める（上の余白を詰めたぶん、北の国で起きうる）
           const left = Math.min(Math.max(c.x - jacketPx / 2, 4), size.w - jacketPx - 4)
           const pinX = c.x - left
+          const top = Math.max(3, c.y - jacketPx - stemPx)
+          const stem = Math.max(4, c.y - top - jacketPx)
           return (
             <button
               key={c.keys[0]}
@@ -202,7 +205,7 @@ export default function WorldMap({ stamps, records, onOpenCountries }: Props) {
               className={`absolute ${intro ? 'jacket-rise' : ''}`}
               style={{
                 left,
-                top: c.y - jacketPx - stem,
+                top,
                 width: jacketPx,
                 height: jacketPx + stem + 4,
                 animationDelay: intro ? `${Math.min(i * 70, 900)}ms` : undefined,

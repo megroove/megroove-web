@@ -23,7 +23,7 @@ const WorldMap = lazy(() => import('../components/passport/WorldMap'))
 
 /** 地図を読み込む間の場所取り（全体表示と同じ比率＝出てきたときに下がずれない） */
 function MapSkeleton() {
-  return <div className="skeleton w-full" style={{ aspectRatio: `${WORLD_ASPECT}` }} />
+  return <div className="skeleton -mx-4 w-[calc(100%+2rem)] !rounded-none" style={{ aspectRatio: `${WORLD_ASPECT}` }} />
 }
 
 type PassportView = 'stamps' | 'map'

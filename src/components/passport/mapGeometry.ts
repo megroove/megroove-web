@@ -24,12 +24,13 @@ export interface MapView { key: string; label: string; box: Box }
 
 /** 画面の枠の縦横比。全体は横長の帯、地域はこれにそろえる（切り替えで枠の高さが滑らかに変わる） */
 export const MAP_ASPECT = 16 / 10
-export const WORLD_ASPECT = 2.5
+export const WORLD_ASPECT = 322 / 96
 
 // 地域ボタン。枠は画面の比率にそろえ、ジャケットはピンの上に立つので北（上）に余白を取る
 export const MAP_VIEWS: MapView[] = [
-  // 全体: 南緯44度を下端に、上は北の空（ジャケットが立つ場所）
-  { key: 'all', label: '全体', box: { x: -165, y: -86, w: 325, h: 130 } },
+  // 全体: ハワイ〜PNG を横いっぱいに、北緯56度〜南緯40度。上の空はジャケットが立つぶんだけ
+  // （ネパール＝北緯28度のジャケットが収まる高さ。それより上に当たるときは支柱を縮めて収める＝WorldMap）
+  { key: 'all', label: '全体', box: { x: -162, y: -56, w: 322, h: 96 } },
   { key: 'central', label: '中米・カリブ', box: { x: -110, y: -28, w: 48, h: 30 } },
   { key: 'south', label: '南米', box: { x: -88, y: -17, w: 60.8, h: 38 } },
   { key: 'africa', label: 'アフリカ・中東', box: { x: 0, y: -25, w: 64, h: 40 } },
