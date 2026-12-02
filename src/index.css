@@ -71,6 +71,14 @@
 .page-enter {
   animation: page-enter 0.22s ease-out;
 }
+/* 産地パスポートの世界地図: ジャケットがピンの上に立ち上がる */
+@keyframes jacket-rise {
+  0%   { opacity: 0; transform: translateY(10px) scaleY(0.2); }
+  70%  { opacity: 1; transform: translateY(-2px) scaleY(1.04); }
+  100% { opacity: 1; transform: translateY(0) scaleY(1); }
+}
+.jacket-rise { animation: jacket-rise 0.45s cubic-bezier(0.2, 0.7, 0.3, 1) both; transform-origin: 50% 100%; }
+
 /* ホームの「再生」から準備の画面へ: 盤の中から浮かび上がる */
 @keyframes disc-enter {
   from { opacity: 0; transform: scale(0.94); }

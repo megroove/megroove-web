@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useCallback } from 'react'
+import { useState, useEffect, useMemo, useCallback, lazy, Suspense } from 'react'
 import { useNavigate } from 'react-router-dom'
 import type { Bean } from '../db'
 import {
@@ -7,6 +7,9 @@ import {
 } from '../db'
 import type { ContinentProgress, PassportStamp, RarityProgress } from '../components/passport/passportStats'
 import { calcPassport, listBeansMissingOrigin } from '../components/passport/passportStats'
+import { recordsByCountry, type MapRecord } from '../components/passport/mapRecords'
+import CountrySheet from '../components/passport/CountrySheet'
+import { WORLD_ASPECT } from '../components/passport/mapGeometry'
 import { jacketColor } from '../components/library/jacketColor'
 import { stampGlyph } from '../components/passport/flag'
 import { RARITY_STYLE, rarityOf } from '../components/passport/rarity'
@@ -14,6 +17,20 @@ import OriginInput from '../components/OriginInput'
 import EmptyState from '../components/EmptyState'
 import { useToast } from '../components/Toast'
 import { GlobeIcon } from '../components/icons'
+
+// 世界地図は地図の形（約85KB）を抱えるので、開いたときだけ読み込む
+const WorldMap = lazy(() => import('../components/passport/WorldMap'))
+
+/** 地図を読み込む間の場所取り（全体表示と同じ比率＝出てきたときに下がずれない） */
+function MapSkeleton() {
+  return <div className="skeleton w-full" style={{ aspectRatio: `${WORLD_ASPECT}` }} />
+}
+
+type PassportView = 'stamps' | 'map'
+const VIEW_KEY = 'megroove-passport-view'
+function loadView(): PassportView {
+  try { return localStorage.getItem(VIEW_KEY) === 'map' ? 'map' : 'stamps' } catch { return 'stamps' }
+}
 
 // 押されたスタンプ。国旗（ハワイは州花のハイビスカス）を出し、描けない環境では頭文字に退避する（flag.ts 参照）。
 // 地色は産地ごとに変わり（棚のジャケットと同じ導き方）、縁は稀少度の金属色になる。
@@ -162,6 +179,14 @@ export default function PassportPage() {
   useEffect(() => { load() }, [load])
 
   const passport = useMemo(() => calcPassport(brews, beans, visits), [brews, beans, visits])
+  const mapRecords = useMemo(() => recordsByCountry(brews, beans, visits), [brews, beans, visits])
+  const [view, setView] = useState<PassportView>(loadView)
+  const changeView = (v: PassportView) => {
+    setView(v)
+    try { localStorage.setItem(VIEW_KEY, v) } catch { /* 覚えられなくても表示は切り替わる */ }
+  }
+  const [sheetCountries, setSheetCountries] = useState<string[] | null>(null)
+  const openRecord = (r: MapRecord) => navigate(r.kind === 'brew' ? `/library/${r.id}` : `/cafe/${r.id}`)
   const missing = useMemo(() => listBeansMissingOrigin(brews, beans), [brews, beans])
   const recentOrigins = useMemo(
     () => [...new Set(beans.map(b => b.origin).filter((o): o is string => !!o?.trim()))],
@@ -203,6 +228,34 @@ export default function PassportPage() {
             データの読み込みに失敗しました。
           </div>
         )}
+
+        {/* スタンプ帳／世界地図。選択は色に加えて太字と下線でも示す（§9） */}
+        <div className="grid grid-cols-2 bg-[#2E2018] rounded-xl p-1" role="tablist">
+          {([['stamps', 'スタンプ帳'], ['map', '世界地図']] as const).map(([k, label]) => (
+            <button
+              key={k}
+              type="button"
+              role="tab"
+              aria-selected={view === k}
+              onClick={() => changeView(k)}
+              className={`min-h-11 rounded-lg text-sm active:opacity-80 ${
+                view === k ? 'bg-[#993C1D] text-[#F7EFE6] font-semibold underline underline-offset-4 decoration-[#F7EFE6]/50' : 'text-[#CE9C68]'
+              }`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+
+        {view === 'map' && (loading ? <MapSkeleton /> : (
+          <Suspense fallback={<MapSkeleton />}>
+            <WorldMap
+              stamps={passport.stamps}
+              records={mapRecords}
+              onOpenCountries={setSheetCountries}
+            />
+          </Suspense>
+        ))}
 
         {/* 全体の進捗。まず「いくつ集めたか」を見せる */}
         <div className="bg-[#2E2018] rounded-xl p-5 flex flex-col gap-3">
@@ -306,7 +359,7 @@ export default function PassportPage() {
           </div>
         )}
 
-        {loading ? (
+        {view === 'map' ? null : loading ? (
           <p className="text-[#A8916F] text-sm text-center py-12">読み込み中...</p>
         ) : passport.visitedCount === 0 && missing.length === 0 ? (
           <EmptyState
@@ -320,6 +373,15 @@ export default function PassportPage() {
               <ContinentSection key={p.continent} progress={p} />
             ))}
           </div>
+        )}
+
+        {sheetCountries && (
+          <CountrySheet
+            stamps={sheetCountries.map(c => passport.stamps.find(s => s.country === c)!).filter(Boolean)}
+            records={mapRecords}
+            onOpenRecord={openRecord}
+            onClose={() => setSheetCountries(null)}
+          />
         )}
 
         {/* マスターに無い書き方で入力された産地。捨てずに拾って見せる */}
