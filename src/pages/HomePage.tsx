@@ -63,6 +63,8 @@ export default function HomePage() {
   const [beans, setBeans] = useState<Bean[]>([])
   const [dbError, setDbError] = useState(false)
   const [hasRecords, setHasRecords] = useState(true) // 初期は true（新規CTAの一瞬のちらつき防止）。読込後に確定
+  // 記録を読み終えたか。読む前の盤は描かない（既定の盤→乗っているレコード、針の下→上 が起動直後に一瞬動いて見えるため）
+  const [loaded, setLoaded] = useState(false)
   const [backupReminder, setBackupReminder] = useState<string | null>(null)
   const [showBackupIntro, setShowBackupIntro] = useState(false)
   const [quickExporting, setQuickExporting] = useState(false)
@@ -182,8 +184,9 @@ export default function HomePage() {
         ]
         setRecentIntakes(intakes)
         setHasRecords(brews.length > 0 || visits.length > 0)
+        setLoaded(true)
       },
-    ).catch(() => { setDbError(true) })
+    ).catch(() => { setDbError(true); setLoaded(true) })
   }, [])
 
   useEffect(() => { loadHome() }, [loadHome])
@@ -483,6 +486,7 @@ export default function HomePage() {
       <HomeHero
         greeting={greetingByHour(new Date().getHours())}
         hasRecords={hasRecords}
+        ready={loaded}
         record={record}
         onOpenCrate={() => setShowCrate(true)}
         justSet={justSet}

@@ -46,14 +46,19 @@ interface Props {
   settle?: boolean
   /** 「再生」の演出中: 針が盤に降り、盤が回り始める（回すのはこの間だけ） */
   playing?: boolean
+  /** false の間は盤と一言を出さない（枠だけ置いて場所は取る）。読み終えたらそっと出す */
+  ready?: boolean
 }
 
 // 盤の中心・アームの支点を軸に回す（SVG の要素は既定だと左上が原点になるため）
 const DISC_ORIGIN: React.CSSProperties = { transformBox: 'view-box', transformOrigin: `${DISC_CX}px ${DISC_CY}px` }
 const ARM_ORIGIN: React.CSSProperties = { transformBox: 'view-box', transformOrigin: `${PIVOT_X}px ${PIVOT_Y}px` }
 
+// 読み終えるまでは透明にして置き、読み終えたらそっと出す（中身の差し替えを見せない）
+const READY_STYLE = (ready: boolean): React.CSSProperties => ({ opacity: ready ? 1 : 0, transition: 'opacity 0.25s ease-out' })
+
 export default function HomeTurntable({
-  armLifted = false, caption, label, onTap, tapLabel, discKey, settle = false, playing = false,
+  armLifted = false, caption, label, onTap, tapLabel, discKey, settle = false, playing = false, ready = true,
 }: Props) {
   const id = useId()
   const grooveMaskId = `${id}-groove`
@@ -71,7 +76,7 @@ export default function HomeTurntable({
       }}
     >
       {/* data-disc-*: 盤の中心の位置（枠に対する割合）。「再生」の締めで、ここから盤の中へ入る */}
-      <svg viewBox="0 0 360 252" className="w-full block" aria-hidden data-disc-x={DISC_CX / 360} data-disc-y={DISC_CY / 252}>
+      <svg viewBox="0 0 360 252" className="w-full block" style={READY_STYLE(ready)} aria-hidden data-disc-x={DISC_CX / 360} data-disc-y={DISC_CY / 252}>
         <defs>
           {/* 盤の奥から差す淡い光。世界観の落ち着きを崩さない程度に弱く */}
           <radialGradient id={glowId} cx="50%" cy="50%" r="50%">
@@ -215,7 +220,7 @@ export default function HomeTurntable({
         </g>
       </svg>
 
-      {caption && <div className="text-xs text-[#A8916F] mt-0.5 px-1">{caption}</div>}
+      {caption && <div className="text-xs text-[#A8916F] mt-0.5 px-1" style={READY_STYLE(ready)}>{caption}</div>}
     </Frame>
   )
 }

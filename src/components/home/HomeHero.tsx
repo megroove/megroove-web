@@ -13,6 +13,8 @@ interface Props {
   justSet?: boolean
   /** 「再生」の演出中（針を落とし、盤が回り始める） */
   playing?: boolean
+  /** 記録を読み終えたか（読む前は盤の中身を出さない） */
+  ready?: boolean
   /** 再生＝準備の画面（Side A）を条件入りで開く */
   onPlay: () => void
   /** この条件ですぐ記録（いつもの一杯のシート） */
@@ -31,7 +33,7 @@ interface Props {
 // 「再生」で針を落として回し始めてから準備の画面へ（段階4。約1.5秒・タップで飛ばせる）。
 // 「淹れる」ボタンと「いつもの一杯」ピルは盤に吸収した（再生＝淹れる／すぐ記録＝いつもの一杯）。
 export default function HomeHero({
-  greeting, hasRecords, record, onOpenCrate, justSet = false, playing = false, onPlay, onQuick, onStartBlank, onCafe, onTaste, onSettings,
+  greeting, hasRecords, record, onOpenCrate, justSet = false, playing = false, ready = true, onPlay, onQuick, onStartBlank, onCafe, onTaste, onSettings,
 }: Props) {
   return (
     <div className="flex flex-col gap-4">
@@ -55,6 +57,7 @@ export default function HomeHero({
           discKey={record?.key}
           settle={justSet}
           playing={playing}
+          ready={ready}
           label={record ? { title: record.title, photoUrl: record.photoUrl } : undefined}
           // 再生中も button のまま（div に替えると盤ごと描き直され「乗せる」がもう一度走る）。再生中のタップは全面の「飛ばす」が受ける
           onTap={onOpenCrate}
