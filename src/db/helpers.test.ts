@@ -27,7 +27,7 @@ import {
   resolvePourCount,
   resolveVinyl,
   saveErrorMessage,
-  toVinylColorId,
+  toVinylColorId, toViewMode,
   VINYL_COLORS,
 } from './helpers'
 
@@ -210,6 +210,16 @@ describe('saveErrorMessage', () => {
     expect(saveErrorMessage(new SaveTimeoutError())).toContain('他に開いている Megroove')
     expect(saveErrorMessage(new DOMException('quota', 'QuotaExceededError')))
       .toContain('ストレージの空き容量')
+  })
+})
+
+describe('toViewMode', () => {
+  it('こだわり表示だけを認め、欠けた値・知らない値はシンプル（既存の設定もシンプルから始まる）', () => {
+    expect(toViewMode('detailed')).toBe('detailed')
+    expect(toViewMode('simple')).toBe('simple')
+    expect(toViewMode(undefined)).toBe('simple')
+    expect(toViewMode('full')).toBe('simple')
+    expect(toViewMode(1)).toBe('simple')
   })
 })
 

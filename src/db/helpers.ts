@@ -641,12 +641,24 @@ export interface AppSettings {
   bedtimeTargetMg: number  // 就寝時に残したいカフェイン量の上限 (mg)
   sleepTrackingEnabled: boolean  // 睡眠の主観評価（補助機能）。既定 false＝オプトイン
   vinylColor: VinylColorId       // 抽出中・保存演出で使う盤の色。既定は豆に合わせる
+  /**
+   * 表示の詳しさ。simple＝要点だけ（既定）／detailed＝こだわり表示（分析などを全部出す）。
+   * 隠すのは見た目だけで、データと集計は変わらない
+   */
+  viewMode: ViewMode
+}
+
+export type ViewMode = 'simple' | 'detailed'
+
+/** 保存された値を表示モードに寄せる。知らない値・欠けた値はシンプル（既存の人もシンプルから始まる） */
+export function toViewMode(v: unknown): ViewMode {
+  return v === 'detailed' ? 'detailed' : 'simple'
 }
 
 const SETTINGS_KEY = 'megroove-settings'
 const DEFAULT_SETTINGS: AppSettings = {
   bedtimeHour: 23, bedtimeMinute: 0, bedtimeTargetMg: 50,
-  sleepTrackingEnabled: false, vinylColor: DEFAULT_VINYL_COLOR,
+  sleepTrackingEnabled: false, vinylColor: DEFAULT_VINYL_COLOR, viewMode: 'simple',
 }
 
 export function loadSettings(): AppSettings {
@@ -655,7 +667,7 @@ export function loadSettings(): AppSettings {
     if (raw) {
       const merged = { ...DEFAULT_SETTINGS, ...JSON.parse(raw) }
       // 保存された値が壊れていても既定に落として動き続ける
-      return { ...merged, vinylColor: toVinylColorId(merged.vinylColor) }
+      return { ...merged, vinylColor: toVinylColorId(merged.vinylColor), viewMode: toViewMode(merged.viewMode) }
     }
   } catch { /* ignore */ }
   return { ...DEFAULT_SETTINGS }

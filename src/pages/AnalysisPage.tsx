@@ -1,9 +1,11 @@
 import { useState, useEffect, useMemo } from 'react'
 import { useNavigate } from 'react-router-dom'
 import type { Brew, Bean, CafeVisit } from '../db'
+import type { ViewMode } from '../db'
 import {
   getAllBrews, getAllBeans, getAllCafeVisits, getAllCaffeineIntakes,
   formatBrewDateShort, formatSecToMmSs, ROAST_LEVEL_LABELS, beanOrigins, isTastingOnly,
+  loadSettings, saveSettings,
 } from '../db'
 import BeanPreferenceCard from '../components/analysis/BeanPreferenceCard'
 import { calcBeanPreference } from '../components/analysis/beanPreference'
@@ -21,7 +23,7 @@ import {
   generateInsight, rankBrews,
   calcMonthlyTrend, calcBestConditions, calcBeanStats, calcAgingWindow,
 } from '../components/analysis/stats'
-import { RankBadge, GlobeIcon, CupIcon, TrophyIcon, CafeIcon } from '../components/icons'
+import { RankBadge, GlobeIcon, CupIcon, TrophyIcon, CafeIcon, DiscIcon } from '../components/icons'
 import TodayStats from '../components/home/TodayStats'
 import { calcBestDrink, calcTodaySummary, calcTopCafe, type TodaySummary } from '../components/analysis/highlights'
 import { calcPassport } from '../components/passport/passportStats'
@@ -117,9 +119,47 @@ function RankingSection({
   )
 }
 
+// ─── 表示の範囲 ──────────────────────────────────────────────────────────────
+// 分析の各セクションは1か所に書き、「どの範囲で見せるか」だけを変える（2つの画面で中身がずれないように）。
+//   simple   … シンプル表示の /analysis（要点だけ。残りは「詳しい分析」へ）
+//   detailed … こだわり表示の /analysis（今までどおり全部）
+//   detail   … /analysis/detail（シンプル表示で畳んだぶん）
+
+type Scope = 'simple' | 'detailed' | 'detail'
+type SectionKey =
+  | 'beanPref' | 'radar' | 'golden' | 'aging' | 'trend' | 'beanStats' | 'today'
+  | 'monthRank' | 'yearRank' | 'year' | 'repeats' | 'totals' | 'passport' | 'more' | 'links'
+
+/** 「詳しい分析」に移すもの（シンプル表示では出さない） */
+const DETAIL_SECTIONS: SectionKey[] = ['radar', 'golden', 'aging', 'trend', 'beanStats', 'yearRank', 'repeats', 'totals']
+const SCOPE_SECTIONS: Record<Scope, SectionKey[]> = {
+  simple: ['beanPref', 'today', 'monthRank', 'more', 'links'],
+  detailed: [
+    'beanPref', 'radar', 'golden', 'aging', 'trend', 'beanStats', 'today',
+    'monthRank', 'yearRank', 'year', 'repeats', 'totals', 'passport',
+  ],
+  detail: DETAIL_SECTIONS,
+}
+
 // ─── AnalysisPage ────────────────────────────────────────────────────────────
 
+/** /analysis。表示モード（設定）でシンプル／こだわりを切り替える */
 export default function AnalysisPage() {
+  const [mode, setMode] = useState<ViewMode>(() => loadSettings().viewMode)
+  const changeMode = (next: ViewMode) => {
+    saveSettings({ ...loadSettings(), viewMode: next })
+    setMode(next)
+  }
+  return <AnalysisView scope={mode} onChangeMode={changeMode} />
+}
+
+/** /analysis/detail。シンプル表示で畳んだ分析 */
+export function AnalysisDetailPage() {
+  return <AnalysisView scope="detail" />
+}
+
+function AnalysisView({ scope, onChangeMode }: { scope: Scope; onChangeMode?: (m: ViewMode) => void }) {
+  const show = (key: SectionKey) => SCOPE_SECTIONS[scope].includes(key)
   const navigate = useNavigate()
   const [brews, setBrews]     = useState<Brew[]>([])
   const [visits, setVisits]   = useState<CafeVisit[]>([])
@@ -232,7 +272,16 @@ export default function AnalysisPage() {
 
   return (
     <div className="flex flex-col flex-1 px-4 py-5 gap-6 overflow-y-auto">
-      <h2 className="text-xl font-semibold text-[#F7EFE6]">分析</h2>
+      {scope === 'detail' ? (
+        <div className="flex flex-col gap-2">
+          <button type="button" onClick={() => navigate(-1)} className="text-[#CE9C68] text-sm self-start min-h-11">
+            ← 分析に戻る
+          </button>
+          <h2 className="text-xl font-semibold text-[#F7EFE6]">詳しい分析</h2>
+        </div>
+      ) : (
+        <h2 className="text-xl font-semibold text-[#F7EFE6]">分析</h2>
+      )}
 
       {dbError && (
         <div className="bg-[#3e1a0a] border border-[#993C1D]/40 rounded-xl px-4 py-3 text-sm text-[#CE9C68]">
@@ -241,12 +290,13 @@ export default function AnalysisPage() {
       )}
 
       {/* 豆の好み（星と豆の情報だけで作る。感想だけ記録する人にも最初に結果が見えるよう先頭に置く） */}
-      <BeanPreferenceCard pref={beanPref} />
-      {/* アフィリエイト（PR）。好みの集計のすぐ下＝「この好みだから、この豆」と読める位置（ROADMAP のアンチゴールの例外条件①） */}
-      <AffiliatePicks picks={affiliatePicks} />
+      {show('beanPref') && <BeanPreferenceCard pref={beanPref} />}
+      {/* アフィリエイト（PR）。好みの集計のすぐ下＝「この好みだから、この豆」と読める位置（ROADMAP のアンチゴールの例外条件①）。
+          豆の好みと必ず一緒に出す＝詳しい分析には出ない */}
+      {show('beanPref') && <AffiliatePicks picks={affiliatePicks} />}
 
       {/* 好みのレーダーチャート（好みプロファイル）。以前＝A面（点線）／最近＝B面（実線） */}
-      <section className="bg-[#2E2018] rounded-xl p-5 flex flex-col items-center gap-4">
+      {show('radar') && <section className="bg-[#2E2018] rounded-xl p-5 flex flex-col items-center gap-4">
         <div className="w-full flex items-center justify-between">
           <h3 className="text-sm font-semibold text-[#CE9C68] uppercase tracking-wider">
             好みのレーダーチャート
@@ -326,10 +376,10 @@ export default function AnalysisPage() {
             )}
           </div>
         )}
-      </section>
+      </section>}
 
       {/* あなたのゴールデンレシピ（生涯ベストの一杯 + ★4以上の傾向） */}
-      {goldenBrew && bestConditions ? (
+      {!show('golden') ? null : goldenBrew && bestConditions ? (
         <section className="bg-[#2E2018] rounded-xl p-5 flex flex-col gap-3">
           <div className="flex items-center justify-between">
             <h3 className="text-sm font-semibold text-[#CE9C68] uppercase tracking-wider">
@@ -416,10 +466,10 @@ export default function AnalysisPage() {
       ) : null}
 
       {/* 飲み頃の傾向（焙煎日齢 × 評価） */}
-      {brews.length > 0 && <AgingWindowCard result={agingWindow} context="global" />}
+      {show('aging') && brews.length > 0 && <AgingWindowCard result={agingWindow} context="global" />}
 
       {/* トレンド */}
-      {hasTrendData && (
+      {show('trend') && hasTrendData && (
         <section className="bg-[#2E2018] rounded-xl p-5 flex flex-col gap-3">
           <div className="flex items-center justify-between">
             <h3 className="text-sm font-semibold text-[#CE9C68] uppercase tracking-wider">トレンド</h3>
@@ -440,7 +490,7 @@ export default function AnalysisPage() {
       )}
 
       {/* 豆ごとの分析 */}
-      {beanStats.length > 0 && (
+      {show('beanStats') && beanStats.length > 0 && (
         <section className="flex flex-col gap-3">
           <h3 className="text-sm font-semibold text-[#CE9C68] uppercase tracking-wider">豆ごとの分析</h3>
           {beanStats.map(stat => {
@@ -471,7 +521,7 @@ export default function AnalysisPage() {
       )}
 
       {/* 今日と今月（ホームの整理で移した数字）。記録が1件でもあるときだけ */}
-      {(brews.length > 0 || visits.length > 0) && (
+      {show('today') && (brews.length > 0 || visits.length > 0) && (
         <section className="flex flex-col gap-3">
           <h3 className="text-sm font-semibold text-[#CE9C68]">今日と今月</h3>
           {today && (
@@ -509,23 +559,75 @@ export default function AnalysisPage() {
       )}
 
       {/* 月間ランキング */}
-      <RankingSection
-        title={monthLabel}
-        brews={monthlyBrews}
-        beanMap={beanMap}
-        emptyMessage="今月の記録がありません"
-      />
+      {show('monthRank') && (
+        <RankingSection
+          title={monthLabel}
+          brews={monthlyBrews}
+          beanMap={beanMap}
+          emptyMessage="今月の記録がありません"
+        />
+      )}
 
       {/* 年間ランキング */}
-      <RankingSection
-        title={yearLabel}
-        brews={yearlyBrews}
-        beanMap={beanMap}
-        emptyMessage="今年の記録がありません"
-      />
+      {show('yearRank') && (
+        <RankingSection
+          title={yearLabel}
+          brews={yearlyBrews}
+          beanMap={beanMap}
+          emptyMessage="今年の記録がありません"
+        />
+      )}
+
+      {/* シンプル表示: 畳んだ分析への入口。何が入っているかを1行で添える（開かないと分からない、にしない） */}
+      {show('more') && (
+        <button
+          type="button"
+          onClick={() => navigate('/analysis/detail')}
+          className="w-full bg-[#2E2018] rounded-xl px-4 py-4 flex items-center justify-between gap-3 active:opacity-80 text-left"
+        >
+          <div className="min-w-0">
+            <p className="text-sm text-[#F7EFE6] font-semibold">もっと詳しく</p>
+            <p className="text-xs text-[#A8916F] mt-0.5 leading-relaxed">
+              レーダーチャート・ゴールデンレシピ・トレンド・豆ごとの分析 など
+            </p>
+          </div>
+          <span className="text-[#CE9C68] text-sm shrink-0">→</span>
+        </button>
+      )}
+
+      {/* シンプル表示: 産地パスポートと Year in Coffee は小さな入口を横に並べる */}
+      {show('links') && (
+        <div className="grid grid-cols-2 gap-3">
+          <button
+            type="button"
+            onClick={() => navigate('/passport')}
+            className="bg-[#2E2018] rounded-xl px-3 py-3 min-h-11 flex items-center gap-2 active:opacity-80 text-left"
+          >
+            <span className="text-[#CE9C68] shrink-0"><GlobeIcon size={18} /></span>
+            <span className="min-w-0">
+              <span className="block text-sm text-[#F7EFE6]">産地パスポート</span>
+              {passport.visitedCount > 0 && (
+                <span className="block text-[11px] text-[#A8916F] tabular-nums">
+                  {passport.visitedCount} / {passport.totalCountries}か国
+                </span>
+              )}
+            </span>
+          </button>
+          {totals.cups > 0 && (
+            <button
+              type="button"
+              onClick={() => navigate('/year')}
+              className="bg-[#2E2018] rounded-xl px-3 py-3 min-h-11 flex items-center gap-2 active:opacity-80 text-left"
+            >
+              <span className="text-[#CE9C68] shrink-0"><DiscIcon size={18} /></span>
+              <span className="block text-sm text-[#F7EFE6]">Year in Coffee</span>
+            </button>
+          )}
+        </div>
+      )}
 
       {/* Year in Coffee への入口（記録がある年だけ） */}
-      {totals.cups > 0 && (
+      {show('year') && totals.cups > 0 && (
         <button
           type="button"
           onClick={() => navigate('/year')}
@@ -540,7 +642,7 @@ export default function AnalysisPage() {
       )}
 
       {/* リピートしている豆 */}
-      {repeats.length > 0 && (
+      {show('repeats') && repeats.length > 0 && (
         <section className="flex flex-col gap-3">
           <h3 className="text-sm font-semibold text-[#CE9C68] uppercase tracking-wider">
             何度も買っている豆
@@ -581,7 +683,7 @@ export default function AnalysisPage() {
       )}
 
       {/* 累計 */}
-      {totals.cups > 0 && (
+      {show('totals') && totals.cups > 0 && (
         <section className="flex flex-col gap-3">
           <h3 className="text-sm font-semibold text-[#CE9C68] uppercase tracking-wider">これまでの記録</h3>
           <div className="grid grid-cols-2 gap-3">
@@ -614,7 +716,7 @@ export default function AnalysisPage() {
       )}
 
       {/* 産地パスポートへ */}
-      <button
+      {show('passport') && <button
         type="button"
         onClick={() => navigate('/passport')}
         className="w-full bg-[#2E2018] rounded-xl p-4 flex items-center justify-between active:opacity-80"
@@ -642,7 +744,18 @@ export default function AnalysisPage() {
           </div>
         </div>
         <span className="text-[#A8916F] text-sm">→</span>
-      </button>
+      </button>}
+
+      {/* 表示の切り替え（設定画面と同じもの）。末尾に静かに置く */}
+      {onChangeMode && (
+        <button
+          type="button"
+          onClick={() => onChangeMode(scope === 'simple' ? 'detailed' : 'simple')}
+          className="self-center min-h-11 px-4 text-sm text-[#CE9C68] underline underline-offset-4 decoration-[#CE9C68]/40"
+        >
+          {scope === 'simple' ? 'こだわり表示にする（分析を全部ここに並べる）' : 'シンプル表示に戻す'}
+        </button>
+      )}
     </div>
   )
 }

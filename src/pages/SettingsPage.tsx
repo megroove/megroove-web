@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import DataTab from '../components/stock/DataTab'
-import type { VinylColorId } from '../db'
+import type { VinylColorId, ViewMode } from '../db'
 import { loadSettings, saveSettings } from '../db'
 import VinylPicker from '../components/brew/VinylPicker'
 import { MoonIcon } from '../components/icons'
@@ -11,6 +11,12 @@ export default function SettingsPage() {
   const navigate = useNavigate()
   const [sleepOn, setSleepOn] = useState(() => loadSettings().sleepTrackingEnabled)
   const [vinylColor, setVinylColor] = useState<VinylColorId>(() => loadSettings().vinylColor)
+  const [viewMode, setViewMode] = useState<ViewMode>(() => loadSettings().viewMode)
+
+  const pickViewMode = (m: ViewMode) => {
+    saveSettings({ ...loadSettings(), viewMode: m })
+    setViewMode(m)
+  }
 
   const pickVinyl = (id: VinylColorId) => {
     saveSettings({ ...loadSettings(), vinylColor: id })
@@ -61,6 +67,31 @@ export default function SettingsPage() {
       {/* 機能 */}
       <section className="flex flex-col gap-2">
         <h3 className="text-sm font-semibold text-[#CE9C68] uppercase tracking-wider">機能</h3>
+        {/* 表示の詳しさ（分析画面の末尾からも切り替えられる） */}
+        <div className="w-full bg-[#2E2018] rounded-xl px-4 py-4 flex flex-col gap-3">
+          <div>
+            <p className="text-sm text-[#F7EFE6]">表示</p>
+            <p className="text-xs text-[#A8916F] mt-0.5 leading-relaxed">
+              シンプルは要点だけ。こだわりは分析などを全部表示します。記録や集計は変わりません。
+            </p>
+          </div>
+          <div className="grid grid-cols-2 gap-1 bg-[#1a0a05] rounded-xl p-1" role="radiogroup" aria-label="表示">
+            {([['simple', 'シンプル'], ['detailed', 'こだわり']] as const).map(([m, label]) => (
+              <button
+                key={m}
+                type="button"
+                role="radio"
+                aria-checked={viewMode === m}
+                onClick={() => pickViewMode(m)}
+                className={`min-h-11 rounded-lg text-sm transition-colors ${
+                  viewMode === m ? 'bg-[#993C1D] text-[#F7EFE6] font-semibold' : 'text-[#CE9C68]'
+                }`}
+              >
+                {viewMode === m ? `● ${label}` : label}
+              </button>
+            ))}
+          </div>
+        </div>
         {/* 盤の色（抽出中の画面と保存演出に反映される） */}
         <div className="w-full bg-[#2E2018] rounded-xl px-4 py-4 flex flex-col gap-3">
           <div>
