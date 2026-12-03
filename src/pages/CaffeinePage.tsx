@@ -18,6 +18,26 @@ function pad(n: number) {
   return n.toString().padStart(2, '0')
 }
 
+// 畳んだ見出し。閉じていても中身の要約（summary）を1行で見せる
+function FoldHeader({ open, onToggle, label, summary }: {
+  open: boolean; onToggle: () => void; label: string; summary?: string
+}) {
+  return (
+    <button
+      type="button"
+      aria-expanded={open}
+      onClick={onToggle}
+      className="w-full min-h-11 bg-[#2E2018] rounded-xl px-4 py-3 flex items-center justify-between gap-3 text-left active:opacity-80"
+    >
+      <span className="flex flex-col">
+        <span className="text-sm text-[#F7EFE6] font-medium">{label}</span>
+        {summary && <span className="text-xs text-[#A8916F] mt-0.5 tabular-nums">{summary}</span>}
+      </span>
+      <span aria-hidden className={`text-[#CE9C68] text-sm transition-transform ${open ? 'rotate-180' : ''}`}>▾</span>
+    </button>
+  )
+}
+
 const CATEGORY_ORDER: CaffeineCategory[] = ['energy', 'black_tea', 'green_tea', 'oolong_tea', 'cola', 'other']
 
 type IntakeEntry = {
@@ -36,6 +56,9 @@ export default function CaffeinePage() {
   const [settings, setSettings] = useState(loadSettings)
   const [now, setNow] = useState(() => new Date())
   const [reloadKey, setReloadKey] = useState(0)
+  // 表示モード: シンプルは推移と記録を畳む。設定はどちらのモードでも畳んでおく。開閉は覚えない
+  const [showMore, setShowMore] = useState(() => loadSettings().viewMode === 'detailed')
+  const [showSettings, setShowSettings] = useState(false)
 
   // その他の飲み物 追加シート
   const [showAddSheet, setShowAddSheet] = useState(false)
@@ -136,9 +159,10 @@ export default function CaffeinePage() {
   const handleAddSave = async () => {
     if (addSaving) return
     setAddSaving(true)
+    const id = newId()
     try {
       await withSaveTimeout(putCaffeineIntake({
-        id: newId(),
+        id,
         createdAt: nowISO(),
         consumedAt: addAt ? fromDatetimeLocal(addAt) : nowISO(),
         category: addCategory,
@@ -148,7 +172,18 @@ export default function CaffeinePage() {
       }))
       setShowAddSheet(false)
       setReloadKey(k => k + 1)
-      showToast('摂取を記録しました', { type: 'success' })
+      // シンプル表示では削除ボタンが畳んだログの中にあるので、その場で戻せるようにする
+      showToast('摂取を記録しました', {
+        type: 'success',
+        action: {
+          label: '取り消し',
+          onClick: () => {
+            deleteCaffeineIntake(id)
+              .then(() => setReloadKey(k => k + 1))
+              .catch(() => showToast('取り消しに失敗しました', { type: 'error' }))
+          },
+        },
+      })
     } catch (e) {
       console.error('[megroove] カフェイン摂取の保存に失敗しました:', e)
       showToast(saveErrorMessage(e), { type: 'error' })
@@ -201,6 +236,13 @@ export default function CaffeinePage() {
     saveSettings(next)
   }
 
+  const isSimple = settings.viewMode === 'simple'
+  const changeMode = () => {
+    const mode = isSimple ? 'detailed' : 'simple'
+    updateSettings({ viewMode: mode })
+    setShowMore(mode === 'detailed')
+  }
+
   return (
     <div className="flex flex-col flex-1 px-4 py-5 gap-4 overflow-y-auto">
       <h2 className="text-xl font-semibold text-[#F7EFE6]">カフェイン</h2>
@@ -246,44 +288,6 @@ export default function CaffeinePage() {
         )}
       </div>
 
-      {/* 推移グラフ */}
-      <div className="bg-[#2E2018] rounded-xl p-4">
-        <p className="text-xs text-[#CE9C68] mb-3">体内残留量の推移</p>
-        <CaffeineGraph
-          intakes={intakes}
-          bedtimeHour={settings.bedtimeHour}
-          bedtimeMinute={settings.bedtimeMinute}
-          targetMg={settings.bedtimeTargetMg}
-          now={now}
-        />
-        <div className="flex gap-4 mt-2 justify-end">
-          <span className="text-[10px] text-[#6b5a4a] flex items-center gap-1">
-            <svg width="20" height="8" viewBox="0 0 20 8">
-              <line x1="0" y1="4" x2="20" y2="4" stroke="#F7EFE6" strokeWidth="2"/>
-            </svg>
-            実績
-          </span>
-          <span className="text-[10px] text-[#6b5a4a] flex items-center gap-1">
-            <svg width="20" height="8" viewBox="0 0 20 8">
-              <line x1="0" y1="4" x2="20" y2="4" stroke="#F7EFE6" strokeWidth="2" strokeDasharray="5 4" opacity="0.45"/>
-            </svg>
-            予測
-          </span>
-          <span className="text-[10px] text-[#CE9C68] flex items-center gap-1">
-            <svg width="20" height="8" viewBox="0 0 20 8">
-              <line x1="0" y1="4" x2="20" y2="4" stroke="#CE9C68" strokeWidth="1.5" strokeDasharray="4 3"/>
-            </svg>
-            目標
-          </span>
-          <span className="text-[10px] text-[#993C1D] flex items-center gap-1">
-            <svg width="20" height="8" viewBox="0 0 20 8">
-              <line x1="0" y1="4" x2="20" y2="4" stroke="#993C1D" strokeWidth="1.5" strokeDasharray="4 3"/>
-            </svg>
-            就寝
-          </span>
-        </div>
-      </div>
-
       {/* 就寝時予測 */}
       <div className={`rounded-xl p-5 flex items-center justify-between ${
         exceedsTarget ? 'bg-amber-900/40 border border-amber-600/40' : 'bg-[#2E2018]'
@@ -304,12 +308,6 @@ export default function CaffeinePage() {
         <span className={`text-sm font-medium ${bedtimeColor}`}>{bedtimeLabel}</span>
       </div>
 
-      {/* あなたの傾向（直近7日）。§12 に従い、数値の提示にとどめ助言はしない */}
-      <div className="flex flex-col gap-3">
-        <h3 className="text-sm font-semibold text-[#CE9C68] uppercase tracking-wider">あなたの傾向</h3>
-        <CaffeineTrend points={trendPoints} now={now} />
-      </div>
-
       {/* その他の飲み物を追加（コーヒー以外のカフェイン） */}
       <button
         type="button"
@@ -320,128 +318,184 @@ export default function CaffeinePage() {
         その他の飲み物を追加
       </button>
 
-      {/* 過去24時間の摂取ログ */}
-      <div className="bg-[#2E2018] rounded-xl p-4">
-        <p className="text-xs text-[#CE9C68] mb-3">過去24時間の摂取</p>
-        {intakeEntries.length === 0 ? (
-          <p className="text-[#4a3a2a] text-sm text-center py-3">記録された摂取はありません</p>
-        ) : (
-          <div className="flex flex-col">
-            {intakeEntries.map((entry, i) => {
-              const residual = calcResidualCaffeine(
-                [{ caffeineAmount: entry.caffeineAmount, brewedAt: entry.brewedAt }],
-                now,
-              )
-              const d = new Date(entry.brewedAt)
-              return (
-                <div key={i}
-                  className="flex items-center justify-between py-2.5 border-b border-[#3e3020] last:border-0"
-                >
-                  <div className="flex items-center gap-3">
-                    <span className="text-xs text-[#6b5a4a] tabular-nums w-10 shrink-0">
-                      {pad(d.getHours())}:{pad(d.getMinutes())}
-                    </span>
-                    <div>
-                      <p className="text-sm text-[#F7EFE6]">{entry.caffeineAmount}mg 摂取</p>
-                      <p className="text-xs text-[#6b5a4a] flex items-center gap-1">
-                        {entry.kind === 'brew'
-                          ? <CupIcon size={11} className="shrink-0" />
-                          : entry.kind === 'cafe'
-                            ? <CafeIcon size={11} className="shrink-0" />
-                            : <DrinkIcon size={11} className="shrink-0" />}
-                        {entry.label}
-                      </p>
+      {/* 推移と記録。シンプル表示では畳む（こだわり表示は開いた状態から） */}
+      {isSimple && (
+        <FoldHeader open={showMore} onToggle={() => setShowMore(o => !o)}
+          label="推移と記録を見る" summary="残留量のグラフ・直近7日の傾向・過去24時間の摂取" />
+      )}
+      {showMore && (
+        <>
+          {/* 推移グラフ */}
+          <div className="bg-[#2E2018] rounded-xl p-4">
+            <p className="text-xs text-[#CE9C68] mb-3">体内残留量の推移</p>
+            <CaffeineGraph
+              intakes={intakes}
+              bedtimeHour={settings.bedtimeHour}
+              bedtimeMinute={settings.bedtimeMinute}
+              targetMg={settings.bedtimeTargetMg}
+              now={now}
+            />
+            <div className="flex gap-4 mt-2 justify-end">
+              <span className="text-[10px] text-[#6b5a4a] flex items-center gap-1">
+                <svg width="20" height="8" viewBox="0 0 20 8">
+                  <line x1="0" y1="4" x2="20" y2="4" stroke="#F7EFE6" strokeWidth="2"/>
+                </svg>
+                実績
+              </span>
+              <span className="text-[10px] text-[#6b5a4a] flex items-center gap-1">
+                <svg width="20" height="8" viewBox="0 0 20 8">
+                  <line x1="0" y1="4" x2="20" y2="4" stroke="#F7EFE6" strokeWidth="2" strokeDasharray="5 4" opacity="0.45"/>
+                </svg>
+                予測
+              </span>
+              <span className="text-[10px] text-[#CE9C68] flex items-center gap-1">
+                <svg width="20" height="8" viewBox="0 0 20 8">
+                  <line x1="0" y1="4" x2="20" y2="4" stroke="#CE9C68" strokeWidth="1.5" strokeDasharray="4 3"/>
+                </svg>
+                目標
+              </span>
+              <span className="text-[10px] text-[#993C1D] flex items-center gap-1">
+                <svg width="20" height="8" viewBox="0 0 20 8">
+                  <line x1="0" y1="4" x2="20" y2="4" stroke="#993C1D" strokeWidth="1.5" strokeDasharray="4 3"/>
+                </svg>
+                就寝
+              </span>
+            </div>
+          </div>
+
+          {/* あなたの傾向（直近7日）。§12 に従い、数値の提示にとどめ助言はしない */}
+          <div className="flex flex-col gap-3">
+            <h3 className="text-sm font-semibold text-[#CE9C68] uppercase tracking-wider">あなたの傾向</h3>
+            <CaffeineTrend points={trendPoints} now={now} />
+          </div>
+
+          {/* 過去24時間の摂取ログ */}
+          <div className="bg-[#2E2018] rounded-xl p-4">
+            <p className="text-xs text-[#CE9C68] mb-3">過去24時間の摂取</p>
+            {intakeEntries.length === 0 ? (
+              <p className="text-[#4a3a2a] text-sm text-center py-3">記録された摂取はありません</p>
+            ) : (
+              <div className="flex flex-col">
+                {intakeEntries.map((entry, i) => {
+                  const residual = calcResidualCaffeine(
+                    [{ caffeineAmount: entry.caffeineAmount, brewedAt: entry.brewedAt }],
+                    now,
+                  )
+                  const d = new Date(entry.brewedAt)
+                  return (
+                    <div key={i}
+                      className="flex items-center justify-between py-2.5 border-b border-[#3e3020] last:border-0"
+                    >
+                      <div className="flex items-center gap-3">
+                        <span className="text-xs text-[#6b5a4a] tabular-nums w-10 shrink-0">
+                          {pad(d.getHours())}:{pad(d.getMinutes())}
+                        </span>
+                        <div>
+                          <p className="text-sm text-[#F7EFE6]">{entry.caffeineAmount}mg 摂取</p>
+                          <p className="text-xs text-[#6b5a4a] flex items-center gap-1">
+                            {entry.kind === 'brew'
+                              ? <CupIcon size={11} className="shrink-0" />
+                              : entry.kind === 'cafe'
+                                ? <CafeIcon size={11} className="shrink-0" />
+                                : <DrinkIcon size={11} className="shrink-0" />}
+                            {entry.label}
+                          </p>
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-3 shrink-0">
+                        <span className="text-xs text-[#CE9C68] tabular-nums">
+                          残 {Math.round(residual)}mg
+                        </span>
+                        {entry.kind === 'other' && entry.id && (
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteOther(entry.id!)}
+                            className="text-xs text-[#6b5a4a] active:opacity-60 px-1"
+                            aria-label="削除"
+                          >
+                            削除
+                          </button>
+                        )}
+                      </div>
                     </div>
-                  </div>
-                  <div className="flex items-center gap-3 shrink-0">
-                    <span className="text-xs text-[#CE9C68] tabular-nums">
-                      残 {Math.round(residual)}mg
-                    </span>
-                    {entry.kind === 'other' && entry.id && (
-                      <button
-                        type="button"
-                        onClick={() => handleDeleteOther(entry.id!)}
-                        className="text-xs text-[#6b5a4a] active:opacity-60 px-1"
-                        aria-label="削除"
-                      >
-                        削除
-                      </button>
-                    )}
-                  </div>
-                </div>
-              )
-            })}
+                  )
+                })}
+              </div>
+            )}
           </div>
-        )}
-      </div>
 
-      {/* 設定 */}
-      <div className="bg-[#2E2018] rounded-xl p-4 flex flex-col gap-4">
-        <p className="text-xs text-[#CE9C68]">設定</p>
+        </>
+      )}
 
-        {/* 就寝時刻 */}
-        <div>
-          <p className="text-xs text-[#6b5a4a] mb-2">就寝予定時刻</p>
-          <div className="flex items-center gap-2 justify-center">
-            <select value={settings.bedtimeHour}
-              onChange={e => updateSettings({ bedtimeHour: Number(e.target.value) })}
-              className="bg-[#3e3020] text-[#F7EFE6] rounded-lg px-3 py-2 text-lg font-semibold outline-none"
-            >
-              {Array.from({ length: 24 }, (_, i) => (
-                <option key={i} value={i}>{pad(i)}</option>
-              ))}
-            </select>
-            <span className="text-[#F7EFE6] text-xl font-semibold">:</span>
-            <select value={settings.bedtimeMinute}
-              onChange={e => updateSettings({ bedtimeMinute: Number(e.target.value) })}
-              className="bg-[#3e3020] text-[#F7EFE6] rounded-lg px-3 py-2 text-lg font-semibold outline-none"
-            >
-              {[0, 15, 30, 45].map(m => (
-                <option key={m} value={m}>{pad(m)}</option>
-              ))}
-            </select>
+      {/* 設定。どちらの表示モードでも畳み、閉じていても今の値を1行で見せる */}
+      <FoldHeader open={showSettings} onToggle={() => setShowSettings(o => !o)} label="設定"
+        summary={`就寝 ${pad(settings.bedtimeHour)}:${pad(settings.bedtimeMinute)}・目標 ${settings.bedtimeTargetMg}mg・睡眠の記録 ${settings.sleepTrackingEnabled ? 'オン' : 'オフ'}`} />
+      {showSettings && (
+        <div className="bg-[#2E2018] rounded-xl p-4 flex flex-col gap-4">
+          {/* 就寝時刻 */}
+          <div>
+            <p className="text-xs text-[#6b5a4a] mb-2">就寝予定時刻</p>
+            <div className="flex items-center gap-2 justify-center">
+              <select value={settings.bedtimeHour}
+                onChange={e => updateSettings({ bedtimeHour: Number(e.target.value) })}
+                className="bg-[#3e3020] text-[#F7EFE6] rounded-lg px-3 py-2 text-lg font-semibold outline-none"
+              >
+                {Array.from({ length: 24 }, (_, i) => (
+                  <option key={i} value={i}>{pad(i)}</option>
+                ))}
+              </select>
+              <span className="text-[#F7EFE6] text-xl font-semibold">:</span>
+              <select value={settings.bedtimeMinute}
+                onChange={e => updateSettings({ bedtimeMinute: Number(e.target.value) })}
+                className="bg-[#3e3020] text-[#F7EFE6] rounded-lg px-3 py-2 text-lg font-semibold outline-none"
+              >
+                {[0, 15, 30, 45].map(m => (
+                  <option key={m} value={m}>{pad(m)}</option>
+                ))}
+              </select>
+            </div>
           </div>
-        </div>
 
-        {/* 目標残留量 */}
-        <div>
-          <p className="text-xs text-[#6b5a4a] mb-2">就寝時の目標残留量</p>
-          <div className="flex items-center gap-2 justify-center">
+          {/* 目標残留量 */}
+          <div>
+            <p className="text-xs text-[#6b5a4a] mb-2">就寝時の目標残留量</p>
+            <div className="flex items-center gap-2 justify-center">
+              <button type="button"
+                onClick={() => updateSettings({ bedtimeTargetMg: Math.max(0, settings.bedtimeTargetMg - 10) })}
+                className="w-9 h-9 rounded-full bg-[#3e3020] text-[#F7EFE6] text-xl flex items-center justify-center active:opacity-70"
+              >
+                −
+              </button>
+              <span className="w-20 text-center text-[#F7EFE6] text-xl font-semibold tabular-nums">
+                {settings.bedtimeTargetMg}mg
+              </span>
+              <button type="button"
+                onClick={() => updateSettings({ bedtimeTargetMg: Math.min(200, settings.bedtimeTargetMg + 10) })}
+                className="w-9 h-9 rounded-full bg-[#3e3020] text-[#F7EFE6] text-xl flex items-center justify-center active:opacity-70"
+              >
+                ＋
+              </button>
+            </div>
+            <p className="text-xs text-[#A8916F] text-center mt-1">0〜200mg。就寝時に残したくない量を、あなたの体感に合わせて設定してください（感じ方には個人差があります）</p>
+          </div>
+
+          {/* 睡眠の記録（補助機能・オプトイン） */}
+          <div className="flex items-center justify-between border-t border-[#3e3020] pt-4">
+            <div className="pr-3">
+              <p className="text-xs text-[#6b5a4a]">睡眠の記録（任意）</p>
+              <p className="text-[10px] text-[#4a3a2a] mt-0.5 leading-relaxed">朝にワンタップで眠りを記録し、カフェインとの傾向を数値で見られます</p>
+            </div>
             <button type="button"
-              onClick={() => updateSettings({ bedtimeTargetMg: Math.max(0, settings.bedtimeTargetMg - 10) })}
-              className="w-9 h-9 rounded-full bg-[#3e3020] text-[#F7EFE6] text-xl flex items-center justify-center active:opacity-70"
+              onClick={() => updateSettings({ sleepTrackingEnabled: !settings.sleepTrackingEnabled })}
+              className={`shrink-0 px-4 py-1.5 rounded-full text-sm font-medium transition-colors ${
+                settings.sleepTrackingEnabled ? 'bg-[#993C1D] text-[#F7EFE6]' : 'bg-[#3e3020] text-[#CE9C68]'
+              }`}
             >
-              −
-            </button>
-            <span className="w-20 text-center text-[#F7EFE6] text-xl font-semibold tabular-nums">
-              {settings.bedtimeTargetMg}mg
-            </span>
-            <button type="button"
-              onClick={() => updateSettings({ bedtimeTargetMg: Math.min(200, settings.bedtimeTargetMg + 10) })}
-              className="w-9 h-9 rounded-full bg-[#3e3020] text-[#F7EFE6] text-xl flex items-center justify-center active:opacity-70"
-            >
-              ＋
+              {settings.sleepTrackingEnabled ? 'オン' : 'オフ'}
             </button>
           </div>
-          <p className="text-xs text-[#A8916F] text-center mt-1">0〜200mg。就寝時に残したくない量を、あなたの体感に合わせて設定してください（感じ方には個人差があります）</p>
         </div>
-
-        {/* 睡眠の記録（補助機能・オプトイン） */}
-        <div className="flex items-center justify-between border-t border-[#3e3020] pt-4">
-          <div className="pr-3">
-            <p className="text-xs text-[#6b5a4a]">睡眠の記録（任意）</p>
-            <p className="text-[10px] text-[#4a3a2a] mt-0.5 leading-relaxed">朝にワンタップで眠りを記録し、カフェインとの傾向を数値で見られます</p>
-          </div>
-          <button type="button"
-            onClick={() => updateSettings({ sleepTrackingEnabled: !settings.sleepTrackingEnabled })}
-            className={`shrink-0 px-4 py-1.5 rounded-full text-sm font-medium transition-colors ${
-              settings.sleepTrackingEnabled ? 'bg-[#993C1D] text-[#F7EFE6]' : 'bg-[#3e3020] text-[#CE9C68]'
-            }`}
-          >
-            {settings.sleepTrackingEnabled ? 'オン' : 'オフ'}
-          </button>
-        </div>
-      </div>
+      )}
 
       {/* 睡眠セクション（ON のときだけ表示。OFF でもデータは保持される） */}
       {settings.sleepTrackingEnabled && <SleepSection settings={settings} />}
@@ -466,6 +520,14 @@ export default function CaffeinePage() {
           目安とする見解を公表しています。
         </p>
       </div>
+
+      <button
+        type="button"
+        onClick={changeMode}
+        className="self-center min-h-11 px-4 text-sm text-[#CE9C68] underline underline-offset-4 decoration-[#CE9C68]/40"
+      >
+        {isSimple ? 'こだわり表示にする（推移と記録を開いておく）' : 'シンプル表示に戻す'}
+      </button>
 
       {/* その他の飲み物 追加シート */}
       {showAddSheet && (
