@@ -6,8 +6,9 @@ import {
   getAllBrews, getAllCafeVisits, calcCuppingAverage, calcFrequentFlavors,
   calcRatio, formatBrewDate, ROAST_LEVEL_LABELS, daysSinceRoast, getBrewEquipmentIds,
   BREW_METHOD_LABELS, getAllBeans, isTastingOnly, isUnknownCoffee, brewDisplayName,
-  withSaveTimeout, saveErrorMessage,
+  withSaveTimeout, saveErrorMessage, loadSettings,
 } from '../db'
+import { FoldHeader } from '../components/ViewModeParts'
 import TastingSheet from '../components/home/TastingSheet'
 import { toTastingBrew, type TastingInput } from '../components/home/tastingRecord'
 import PhotoLightbox from '../components/PhotoLightbox'
@@ -74,6 +75,9 @@ export default function BrewDetailPage() {
   // 感想だけの記録は、通常の記録画面ではなく同じシートで直す（豆必須の画面では「不明」を保存できないため）
   const [tastingEdit, setTastingEdit] = useState<{ beans: Bean[] } | null>(null)
   const [tastingSaving, setTastingSaving] = useState(false)
+  // 表示モード: シンプルは抽出データとカッピングを畳む（こだわりは開いた状態から）。開閉は覚えない
+  const [simple] = useState(() => loadSettings().viewMode === 'simple')
+  const [showData, setShowData] = useState(!simple)
 
   useEffect(() => {
     if (!id) return
@@ -138,6 +142,18 @@ export default function BrewDetailPage() {
   }
 
   const tasting = isTastingOnly(brew)
+
+  // 畳んだ見出しに添える要点（閉じていても何の条件で淹れたか分かるように）
+  const dataSummary = [
+    brew.doseG !== undefined && brew.waterG !== undefined
+      ? `${brew.doseG}g / ${brew.waterG}g（${calcRatio(brew.doseG, brew.waterG)}）`
+      : brew.waterG !== undefined ? `${brew.waterG}g` : null,
+    brew.tempC !== undefined ? `${brew.tempC}°C` : null,
+    brew.totalTimeSec !== undefined
+      ? `${Math.floor(brew.totalTimeSec / 60)}:${String(brew.totalTimeSec % 60).padStart(2, '0')}` : null,
+    tasting && brew.cuppingAverage !== undefined ? `平均 ${brew.cuppingAverage.toFixed(2)}` : null,
+  ].filter(Boolean).join('・')
+  const dataLabel = tasting ? 'カッピングを見る' : hasCupping ? '抽出データとカッピングを見る' : '抽出データを見る'
 
   const handleEdit = () => {
     if (tasting) {
@@ -300,8 +316,14 @@ export default function BrewDetailPage() {
           )}
         </Section>
 
+        {/* シンプル表示では抽出データとカッピングを畳む。「この条件で淹れる」は外に残す（§2） */}
+        {simple && (!tasting || hasCupping) && (
+          <FoldHeader open={showData} onToggle={() => setShowData(o => !o)} label={dataLabel}
+            summary={dataSummary || undefined} />
+        )}
+
         {/* ── 録音データ: どう淹れたか（感想だけの記録は条件を持たないので出さない） ── */}
-        {!tasting && <Section title="抽出データ" en="RECORDING">
+        {!tasting && showData && <Section title="抽出データ" en="RECORDING">
           {brew.doseG !== undefined && brew.waterG !== undefined ? (
             <Row
               label="粉量 / 湯量 / 比率"
@@ -328,7 +350,7 @@ export default function BrewDetailPage() {
         </Section>}
 
         {/* ── レビュー: どう感じたか ────────────────────────────────────── */}
-        {(brew.flavors.length > 0 || hasCupping || brew.scene || (brew.drinkStyle?.length ?? 0) > 0) && (
+        {(brew.flavors.length > 0 || (hasCupping && showData) || brew.scene || (brew.drinkStyle?.length ?? 0) > 0) && (
           <Section title="味わいの記録" en="REVIEW">
             {brew.flavors.length > 0 && (
               <div className="flex flex-wrap gap-2">
@@ -355,7 +377,7 @@ export default function BrewDetailPage() {
               </div>
             )}
 
-            {hasCupping && (
+            {hasCupping && showData && (
               <div className={brew.flavors.length > 0 || brew.scene ? 'mt-3 pt-1' : ''}>
                 {(Object.entries(CUPPING_LABELS) as [keyof typeof CUPPING_LABELS, string][]).map(
                   ([key, label]) =>

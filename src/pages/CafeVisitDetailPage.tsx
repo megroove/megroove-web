@@ -4,8 +4,9 @@ import type { CafeVisit } from '../db'
 import {
   getCafeVisit, deleteCafeVisit, putCafeVisit,
   CAFE_DRINK_TYPE_LABELS, CAFE_DRINK_SIZE_LABELS,
-  formatBrewDate,
+  formatBrewDate, loadSettings,
 } from '../db'
+import { FoldHeader } from '../components/ViewModeParts'
 import PhotoLightbox from '../components/PhotoLightbox'
 import { formatEstimate } from '../components/cafe/drinkEstimate'
 import { useToast, notifyDataRestored } from '../components/Toast'
@@ -40,6 +41,8 @@ export default function CafeVisitDetailPage() {
   const [visit, setVisit] = useState<CafeVisit | null>(null)
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false)
   const [lightboxOpen, setLightboxOpen] = useState(false)
+  const [simple] = useState(() => loadSettings().viewMode === 'simple')
+  const [showCupping, setShowCupping] = useState(!simple)
 
   useEffect(() => {
     if (!id) return
@@ -149,8 +152,12 @@ export default function CafeVisitDetailPage() {
         )}
       </Section>
 
-      {/* カッピング */}
-      {hasCupping && (
+      {/* カッピング（シンプル表示では畳む。こだわりは開いた状態から） */}
+      {hasCupping && simple && (
+        <FoldHeader open={showCupping} onToggle={() => setShowCupping(o => !o)} label="カッピングを見る"
+          summary={visit.cuppingAverage !== undefined ? `平均 ${visit.cuppingAverage.toFixed(2)}` : undefined} />
+      )}
+      {hasCupping && showCupping && (
         <Section title="カッピング">
           {Object.entries(CUPPING_LABELS).map(([key, label]) => {
             const val = visit.cupping?.[key as keyof typeof visit.cupping]

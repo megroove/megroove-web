@@ -13,29 +13,10 @@ import CaffeineGraph from '../components/caffeine/CaffeineGraph'
 import SleepSection from '../components/caffeine/SleepSection'
 import { CupIcon, CafeIcon, DrinkIcon } from '../components/icons'
 import { useToast } from '../components/Toast'
+import { FoldHeader, ViewModeLink } from '../components/ViewModeParts'
 
 function pad(n: number) {
   return n.toString().padStart(2, '0')
-}
-
-// 畳んだ見出し。閉じていても中身の要約（summary）を1行で見せる
-function FoldHeader({ open, onToggle, label, summary }: {
-  open: boolean; onToggle: () => void; label: string; summary?: string
-}) {
-  return (
-    <button
-      type="button"
-      aria-expanded={open}
-      onClick={onToggle}
-      className="w-full min-h-11 bg-[#2E2018] rounded-xl px-4 py-3 flex items-center justify-between gap-3 text-left active:opacity-80"
-    >
-      <span className="flex flex-col">
-        <span className="text-sm text-[#F7EFE6] font-medium">{label}</span>
-        {summary && <span className="text-xs text-[#A8916F] mt-0.5 tabular-nums">{summary}</span>}
-      </span>
-      <span aria-hidden className={`text-[#CE9C68] text-sm transition-transform ${open ? 'rotate-180' : ''}`}>▾</span>
-    </button>
-  )
 }
 
 const CATEGORY_ORDER: CaffeineCategory[] = ['energy', 'black_tea', 'green_tea', 'oolong_tea', 'cola', 'other']
@@ -521,13 +502,7 @@ export default function CaffeinePage() {
         </p>
       </div>
 
-      <button
-        type="button"
-        onClick={changeMode}
-        className="self-center min-h-11 px-4 text-sm text-[#CE9C68] underline underline-offset-4 decoration-[#CE9C68]/40"
-      >
-        {isSimple ? 'こだわり表示にする（推移と記録を開いておく）' : 'シンプル表示に戻す'}
-      </button>
+      <ViewModeLink simple={isSimple} onToggle={changeMode} simpleLabel="こだわり表示にする（推移と記録を開いておく）" />
 
       {/* その他の飲み物 追加シート */}
       {showAddSheet && (

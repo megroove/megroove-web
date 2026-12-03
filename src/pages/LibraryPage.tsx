@@ -6,7 +6,9 @@ import {
   getAllBrews, getAllBeans, getAllCafeVisits,
   calcRatio, ROAST_LEVEL_LABELS, CAFE_DRINK_TYPE_LABELS,
   formatBrewDateShort, isUnknownCoffee, countsForTaste,
+  loadSettings, saveSettings,
 } from '../db'
+import { ViewModeLink } from '../components/ViewModeParts'
 import { DATA_RESTORED_EVENT } from '../components/Toast'
 import { CupIcon, CafeIcon, ListIcon, GridIcon, SearchIcon } from '../components/icons'
 import Jacket from '../components/library/Jacket'
@@ -46,12 +48,15 @@ function groupByMonth<T>(items: T[], getISO: (item: T) => string): { label: stri
   return groups
 }
 
-function SearchBox({ value, onChange, placeholder }: {
+// filter を渡すと検索欄の右に「絞り込み」ボタンを出す（シンプル表示）。
+// 選択中は色だけでなく数字でも示す（§9）
+function SearchBox({ value, onChange, placeholder, filter }: {
   value: string; onChange: (v: string) => void; placeholder: string
+  filter?: { count: number; open: boolean; onToggle: () => void }
 }) {
   return (
-    <div className="px-4 pb-2">
-      <div className="flex items-center gap-2 bg-[#2E2018] rounded-xl px-3.5 py-2.5">
+    <div className="px-4 pb-2 flex gap-2">
+      <div className="flex-1 min-w-0 flex items-center gap-2 bg-[#2E2018] rounded-xl px-3.5 py-2.5">
         <SearchIcon size={16} className="text-[#6b5a4a] shrink-0" />
         <input
           type="search"
@@ -68,9 +73,40 @@ function SearchBox({ value, onChange, placeholder }: {
           </button>
         )}
       </div>
+      {filter && (
+        <button type="button" onClick={filter.onToggle} aria-expanded={filter.open}
+          className={`shrink-0 min-h-11 px-3 rounded-xl text-sm flex items-center gap-1.5 transition-colors ${
+            filter.count > 0 || filter.open ? 'bg-[#3e3020] text-[#F7EFE6]' : 'bg-[#2E2018] text-[#CE9C68]'
+          }`}
+        >
+          絞り込み
+          {filter.count > 0 && (
+            <span className="min-w-5 h-5 px-1 rounded-full bg-[#993C1D] text-[#F7EFE6] text-xs font-semibold flex items-center justify-center tabular-nums">
+              {filter.count}
+            </span>
+          )}
+        </button>
+      )}
     </div>
   )
 }
+
+// 絞り込みをしまっている間も、一覧が絞られていることを1行で示す（✕ で解除）
+function ActiveFilters({ labels, onClear }: { labels: string[]; onClear: () => void }) {
+  if (labels.length === 0) return null
+  return (
+    <div className="px-4 pb-2">
+      <button type="button" onClick={onClear} aria-label="絞り込みを解除"
+        className="min-h-11 max-w-full px-3 rounded-full bg-[#3e3020] text-sm text-[#F7EFE6] flex items-center gap-2"
+      >
+        <span className="truncate">{labels.join('・')}</span>
+        <span className="text-[#CE9C68] shrink-0">✕</span>
+      </button>
+    </div>
+  )
+}
+
+type TabProps = { displayMode: DisplayMode; simple: boolean; onChangeMode: () => void }
 
 function LoadingSkeleton() {
   return (
@@ -175,8 +211,9 @@ const CAFE_RATING_FILTERS: RatingFilter[] = ['all', '3+', '4+', '5']
 
 // ─── ブリュータブ ──────────────────────────────────────────────────────────────
 
-function BrewTab({ displayMode }: { displayMode: DisplayMode }) {
+function BrewTab({ displayMode, simple, onChangeMode }: TabProps) {
   const navigate = useNavigate()
+  const [filterOpen, setFilterOpen] = useState(false)
   const [brews, setBrews] = useState<Brew[]>([])
   const [beanMap, setBeanMap] = useState<Map<string, Bean>>(new Map())
   const [ratingFilter, setRatingFilter] = useState<RatingFilter>('all')
@@ -256,6 +293,13 @@ function BrewTab({ displayMode }: { displayMode: DisplayMode }) {
     setBeanFilter('all')
   }
 
+  // 検索は欄に見えているので、ここでは評価と豆だけを数える
+  const filterLabels = [
+    ...(ratingFilter !== 'all' ? [RATING_FILTER_LABELS[ratingFilter]] : []),
+    ...(beanFilter !== 'all' ? [beanMap.get(beanFilter)?.name ?? '豆'] : []),
+  ]
+  const showChips = !simple || filterOpen
+
   return (
     <>
       {dbError && (
@@ -264,10 +308,14 @@ function BrewTab({ displayMode }: { displayMode: DisplayMode }) {
         </div>
       )}
       {/* 検索 */}
-      <SearchBox value={search} onChange={setSearch} placeholder="豆名・産地・メモ・フレーバーで検索" />
+      <SearchBox value={search} onChange={setSearch} placeholder="豆名・産地・メモ・フレーバーで検索"
+        filter={simple ? { count: filterLabels.length, open: filterOpen, onToggle: () => setFilterOpen(o => !o) } : undefined} />
+      {simple && !filterOpen && (
+        <ActiveFilters labels={filterLabels} onClear={() => { setRatingFilter('all'); setBeanFilter('all') }} />
+      )}
 
-      {/* 評価フィルタ */}
-      <div className="px-4 pb-2 flex gap-2 overflow-x-auto no-scrollbar">
+      {/* 評価フィルタ（シンプル表示では「絞り込み」を押したときだけ） */}
+      {showChips && <div className="px-4 pb-2 flex gap-2 overflow-x-auto no-scrollbar">
         {BREW_RATING_FILTERS.map(key => (
           <button key={key} type="button" onClick={() => setRatingFilter(key)}
             className={`flex-shrink-0 min-h-11 px-4 rounded-full text-sm transition-colors ${
@@ -277,10 +325,10 @@ function BrewTab({ displayMode }: { displayMode: DisplayMode }) {
             {RATING_FILTER_LABELS[key]}
           </button>
         ))}
-      </div>
+      </div>}
 
       {/* 豆フィルタ */}
-      {usedBeans.length >= 2 && (
+      {showChips && usedBeans.length >= 2 && (
         <div className="px-4 pb-3 flex gap-2 overflow-x-auto no-scrollbar">
           <button type="button" onClick={() => setBeanFilter('all')}
             className={`flex-shrink-0 min-h-11 px-3 rounded-full text-xs transition-colors ${
@@ -369,6 +417,11 @@ function BrewTab({ displayMode }: { displayMode: DisplayMode }) {
             )}
           </div>
         )}
+        {!loading && (
+          <div className="flex justify-center mt-4">
+            <ViewModeLink simple={simple} onToggle={onChangeMode} simpleLabel="こだわり表示にする（絞り込みを常に出す）" />
+          </div>
+        )}
       </div>
     </>
   )
@@ -376,8 +429,9 @@ function BrewTab({ displayMode }: { displayMode: DisplayMode }) {
 
 // ─── カフェタブ ────────────────────────────────────────────────────────────────
 
-function CafeTab({ displayMode }: { displayMode: DisplayMode }) {
+function CafeTab({ displayMode, simple, onChangeMode }: TabProps) {
   const navigate = useNavigate()
+  const [filterOpen, setFilterOpen] = useState(false)
   const [visits, setVisits] = useState<CafeVisit[]>([])
   const [ratingFilter, setRatingFilter] = useState<RatingFilter>('all')
   const [search, setSearch] = useState('')
@@ -434,10 +488,14 @@ function CafeTab({ displayMode }: { displayMode: DisplayMode }) {
     setRatingFilter('all')
   }
 
+  const filterLabels = ratingFilter !== 'all' ? [RATING_FILTER_LABELS[ratingFilter]] : []
+
   return (
     <>
-      <SearchBox value={search} onChange={setSearch} placeholder="カフェ名・ドリンク・メモで検索" />
-      <div className="px-4 pb-2 flex gap-2 overflow-x-auto no-scrollbar">
+      <SearchBox value={search} onChange={setSearch} placeholder="カフェ名・ドリンク・メモで検索"
+        filter={simple ? { count: filterLabels.length, open: filterOpen, onToggle: () => setFilterOpen(o => !o) } : undefined} />
+      {simple && !filterOpen && <ActiveFilters labels={filterLabels} onClear={() => setRatingFilter('all')} />}
+      {(!simple || filterOpen) && <div className="px-4 pb-2 flex gap-2 overflow-x-auto no-scrollbar">
         {CAFE_RATING_FILTERS.map(key => (
           <button key={key} type="button" onClick={() => setRatingFilter(key)}
             className={`flex-shrink-0 min-h-11 px-4 rounded-full text-sm transition-colors ${
@@ -447,7 +505,7 @@ function CafeTab({ displayMode }: { displayMode: DisplayMode }) {
             {RATING_FILTER_LABELS[key]}
           </button>
         ))}
-      </div>
+      </div>}
 
       <div className="flex-1 overflow-y-auto px-4 pb-4">
         {loading ? (
@@ -511,6 +569,11 @@ function CafeTab({ displayMode }: { displayMode: DisplayMode }) {
             )}
           </div>
         )}
+        {!loading && (
+          <div className="flex justify-center mt-4">
+            <ViewModeLink simple={simple} onToggle={onChangeMode} simpleLabel="こだわり表示にする（絞り込みを常に出す）" />
+          </div>
+        )}
       </div>
     </>
   )
@@ -525,6 +588,13 @@ export default function LibraryPage() {
   const initTab: LibTab = (location.state as { tab?: LibTab } | null)?.tab ?? 'brew'
   const [tab, setTab] = useState<LibTab>(initTab)
   const [displayMode, setDisplayMode] = useState<DisplayMode>(loadDisplayMode)
+
+  const [viewMode, setViewMode] = useState(() => loadSettings().viewMode)
+  const toggleViewMode = () => {
+    const next = viewMode === 'simple' ? 'detailed' : 'simple'
+    setViewMode(next)
+    saveSettings({ ...loadSettings(), viewMode: next })
+  }
 
   const changeMode = (m: DisplayMode) => {
     setDisplayMode(m)
@@ -583,8 +653,8 @@ export default function LibraryPage() {
       </div>
 
       {tab === 'brew'
-        ? <BrewTab displayMode={displayMode} />
-        : <CafeTab displayMode={displayMode} />
+        ? <BrewTab displayMode={displayMode} simple={viewMode === 'simple'} onChangeMode={toggleViewMode} />
+        : <CafeTab displayMode={displayMode} simple={viewMode === 'simple'} onChangeMode={toggleViewMode} />
       }
     </div>
   )
