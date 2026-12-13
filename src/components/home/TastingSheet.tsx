@@ -33,6 +33,8 @@ interface Props {
   editing?: { brew: Brew; bean?: Bean }
   beans: Bean[]
   frequentFlavors: string[]
+  /** 「お店で飲んだ」を出すか（カフェ記録＝サブ機能がオンのときだけ） */
+  allowCafe?: boolean
   saving: boolean
   onSave: (input: TastingInput) => void
   onClose: () => void
@@ -55,7 +57,7 @@ function initialChoice(editing: Props['editing'], defaultBean?: Bean): Choice {
 }
 
 export default function TastingSheet({
-  defaultBean, editing, beans, frequentFlavors, saving, onSave, onClose,
+  defaultBean, editing, beans, frequentFlavors, allowCafe = false, saving, onSave, onClose,
 }: Props) {
   const [rating, setRating] = useState(editing?.brew.rating ?? 0)
   const [flavors, setFlavors] = useState<string[]>(editing?.brew.flavors ?? [])
@@ -229,8 +231,8 @@ export default function TastingSheet({
 
             <p className="text-[11px] text-[#A8916F] pt-1">豆が分からないとき</p>
             {/* 感想だけの記録（Brew）を直すときは、カフェ記録には変えられないので出さない */}
-            <div className={`grid gap-2 ${editing ? 'grid-cols-1' : 'grid-cols-2'}`}>
-              {!editing && choiceButton('cafe', 'お店で飲んだ')}
+            <div className={`grid gap-2 ${editing || !allowCafe ? 'grid-cols-1' : 'grid-cols-2'}`}>
+              {!editing && allowCafe && choiceButton('cafe', 'お店で飲んだ')}
               {choiceButton('unknown', '分からない')}
             </div>
 

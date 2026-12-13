@@ -21,7 +21,8 @@ interface Props {
   onQuick: () => void
   /** 箱が空のとき: 条件を入れて淹れる（素の /brew） */
   onStartBlank: () => void
-  onCafe: () => void
+  /** カフェの一杯を記録。カフェ記録（サブ機能）がオフなら渡さない＝ボタンを出さない */
+  onCafe?: () => void
   /** 飲んだ感想だけを残す（条件を聞かない手軽な入口） */
   onTaste: () => void
   onSettings: () => void
@@ -120,14 +121,14 @@ export default function HomeHero({
         <span className="text-[11px] text-[#F7EFE6]/75">星と味だけ、すぐに</span>
       </button>
 
-      <button
+      {onCafe && <button
         type="button"
         onClick={onCafe}
         className="w-full bg-[#2E2018] text-[#CE9C68] rounded-2xl min-h-11 py-2.5 flex items-center justify-center gap-1.5 active:opacity-80"
       >
         <CafeIcon size={16} />
         <span className="text-sm font-semibold">カフェの一杯を記録</span>
-      </button>
+      </button>}
     </div>
   )
 }

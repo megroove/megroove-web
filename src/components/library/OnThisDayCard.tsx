@@ -1,14 +1,14 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
-  getAllBeans, getAllBrews, getAllCafeVisits,
+  getAllBeans, getAllBrews, getAllCafeVisits, loadSettings, resolveCafeEnabled,
   CAFE_DRINK_TYPE_LABELS, ROAST_LEVEL_LABELS, brewDisplayName, formatBrewDateShort,
 } from '../../db'
 import { CafeIcon, CupIcon } from '../icons'
 import { findOnThisDay, type OnThisDay } from './onThisDay'
 
 // ライブラリの先頭に静かに出す「あの日の一杯」（1年前の同日±3日に記録があるときだけ）。
-// タブ（ブリュー/カフェ）に関わらず、ブリューとカフェの両方から探す
+// タブ（ブリュー/カフェ）に関わらず、ブリューとカフェの両方から探す（カフェ記録がオフならブリューだけ）
 export default function OnThisDayCard() {
   const navigate = useNavigate()
   const [found, setFound] = useState<OnThisDay | null>(null)
@@ -16,7 +16,12 @@ export default function OnThisDayCard() {
   useEffect(() => {
     Promise.all([getAllBrews(), getAllBeans(), getAllCafeVisits()])
       .then(([brews, beans, visits]) =>
-        setFound(findOnThisDay(brews, new Map(beans.map(b => [b.id, b])), visits, new Date())))
+        // カフェ記録（サブ機能）がオフなら、カフェの記録からは探さない
+        setFound(findOnThisDay(
+          brews, new Map(beans.map(b => [b.id, b])),
+          resolveCafeEnabled(loadSettings().cafeEnabled, visits.length) ? visits : [],
+          new Date(),
+        )))
       .catch(() => {})
   }, [])
 

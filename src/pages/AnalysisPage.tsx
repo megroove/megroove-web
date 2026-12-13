@@ -5,7 +5,7 @@ import type { ViewMode } from '../db'
 import {
   getAllBrews, getAllBeans, getAllCafeVisits, getAllCaffeineIntakes,
   formatBrewDateShort, formatSecToMmSs, ROAST_LEVEL_LABELS, beanOrigins, isTastingOnly,
-  loadSettings, saveSettings,
+  loadSettings, saveSettings, resolveCafeEnabled,
 } from '../db'
 import BeanPreferenceCard from '../components/analysis/BeanPreferenceCard'
 import { calcBeanPreference } from '../components/analysis/beanPreference'
@@ -214,7 +214,10 @@ function AnalysisView({ scope, onChangeMode }: { scope: Scope; onChangeMode?: (m
   )
   // 今月のベストドリンク・よく行くカフェ（ホームから移した）
   const bestDrink = useMemo(() => calcBestDrink(brews, beanMap, visits), [brews, beanMap, visits])
-  const topCafe = useMemo(() => calcTopCafe(visits), [visits])
+  // カフェ記録（サブ機能）がオフなら、カフェだけの数字（よく行くカフェ・支出・一杯の平均）は出さない。
+  // 集計（ベスト・パスポート・好み・杯数）には数えたまま
+  const cafeOn = resolveCafeEnabled(loadSettings().cafeEnabled, visits.length)
+  const topCafe = useMemo(() => (cafeOn ? calcTopCafe(visits) : null), [visits, cafeOn])
   const passport = useMemo(() => calcPassport(brews, [...beanMap.values()], visits), [brews, beanMap, visits])
   // 豆の好み（星と豆の情報だけ。カッピング不要）
   const beanPref = useMemo(
@@ -697,19 +700,21 @@ function AnalysisView({ scope, onChangeMode }: { scope: Scope; onChangeMode?: (m
               </p>
               <p className="text-xs text-[#CE9C68] mt-0.5">豆の消費量</p>
             </div>
-            <div className="bg-[#2E2018] rounded-xl p-4 text-center">
+            {cafeOn && <div className="bg-[#2E2018] rounded-xl p-4 text-center">
               <p className="text-2xl font-bold text-[#F7EFE6] tabular-nums">¥{totals.spend.toLocaleString()}</p>
               <p className="text-xs text-[#CE9C68] mt-0.5">カフェ支出</p>
-            </div>
+            </div>}
             <div className="bg-[#2E2018] rounded-xl p-4 text-center">
               <p className="text-2xl font-bold text-[#F7EFE6] tabular-nums">{totals.originCount}</p>
               <p className="text-xs text-[#CE9C68] mt-0.5">出会った産地</p>
             </div>
-            {(costs.home.avgYen !== null || costs.cafe.avgYen !== null) && (
+            {cafeOn ? (costs.home.avgYen !== null || costs.cafe.avgYen !== null) && (
               <>
                 <CostTile label="自宅の一杯 平均" avg={costs.home} hint="豆の値段を入れると出ます" />
                 <CostTile label="カフェの一杯 平均" avg={costs.cafe} hint="カフェ記録に価格を入れると出ます" />
               </>
+            ) : costs.home.avgYen !== null && (
+              <CostTile label="自宅の一杯 平均" avg={costs.home} hint="豆の値段を入れると出ます" />
             )}
           </div>
         </section>

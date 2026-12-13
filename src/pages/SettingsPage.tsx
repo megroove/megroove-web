@@ -4,7 +4,8 @@ import DataTab from '../components/stock/DataTab'
 import type { VinylColorId, ViewMode } from '../db'
 import { loadSettings, saveSettings } from '../db'
 import VinylPicker from '../components/brew/VinylPicker'
-import { MoonIcon } from '../components/icons'
+import { MoonIcon, CafeIcon } from '../components/icons'
+import { useCafeEnabled } from '../components/useCafeEnabled'
 import { MONETIZATION } from '../components/monetization'
 
 export default function SettingsPage() {
@@ -12,6 +13,10 @@ export default function SettingsPage() {
   const [sleepOn, setSleepOn] = useState(() => loadSettings().sleepTrackingEnabled)
   const [vinylColor, setVinylColor] = useState<VinylColorId>(() => loadSettings().vinylColor)
   const [viewMode, setViewMode] = useState<ViewMode>(() => loadSettings().viewMode)
+  // カフェ記録（サブ機能）。未設定なら記録の有無で決まった値を出し、押したら自分の選択として保存する
+  const resolvedCafe = useCafeEnabled()
+  const [cafeChoice, setCafeChoice] = useState<boolean | null>(null)
+  const cafeOn = cafeChoice ?? resolvedCafe
 
   const pickViewMode = (m: ViewMode) => {
     saveSettings({ ...loadSettings(), viewMode: m })
@@ -27,6 +32,12 @@ export default function SettingsPage() {
     const next = { ...loadSettings(), sleepTrackingEnabled: !sleepOn }
     saveSettings(next)
     setSleepOn(next.sleepTrackingEnabled)
+  }
+
+  const toggleCafe = () => {
+    if (cafeOn === null) return
+    saveSettings({ ...loadSettings(), cafeEnabled: !cafeOn })
+    setCafeChoice(!cafeOn)
   }
 
   return (
@@ -116,6 +127,22 @@ export default function SettingsPage() {
             }`}
           >
             {sleepOn ? 'オン' : 'オフ'}
+          </button>
+        </div>
+
+        <div className="w-full bg-[#2E2018] rounded-xl px-4 py-4 flex items-center justify-between">
+          <div className="text-left pr-3">
+            <p className="text-sm text-[#F7EFE6] flex items-center gap-1.5"><CafeIcon size={15} /> カフェの記録（任意）</p>
+            <p className="text-xs text-[#6b5a4a] mt-0.5 leading-relaxed">
+              お店で飲んだ一杯も記録できるようにします。オフにしても記録は残り、産地のスタンプやカフェインにも数えたままです。
+            </p>
+          </div>
+          <button type="button" onClick={toggleCafe} disabled={cafeOn === null} aria-pressed={cafeOn === true}
+            className={`shrink-0 px-4 py-1.5 rounded-full text-sm font-medium transition-colors ${
+              cafeOn ? 'bg-[#993C1D] text-[#F7EFE6]' : 'bg-[#3e3020] text-[#CE9C68]'
+            }`}
+          >
+            {cafeOn ? 'オン' : 'オフ'}
           </button>
         </div>
       </section>

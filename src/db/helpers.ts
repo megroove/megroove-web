@@ -646,6 +646,24 @@ export interface AppSettings {
    * 隠すのは見た目だけで、データと集計は変わらない
    */
   viewMode: ViewMode
+  /**
+   * カフェ記録を見せるか（サブ機能）。未設定＝自動（カフェ記録が1件以上あればオン）。
+   * 隠すのは入口と一覧だけで、データ・集計（スタンプ・カフェイン・杯数）は変わらない。判定は resolveCafeEnabled() を通す
+   */
+  cafeEnabled?: boolean
+}
+
+/** 保存された値をカフェ記録の設定に寄せる。true/false 以外は未設定（自動） */
+export function toCafeSetting(v: unknown): boolean | undefined {
+  return typeof v === 'boolean' ? v : undefined
+}
+
+/**
+ * カフェ記録を見せるか。自分で選んだ値があればそれ、無ければカフェ記録が1件以上あるときだけ見せる
+ * （新しい人は隠れて始まり、すでに使っている人からは急に消えない。バックアップを読み込めば自然にオンになる）
+ */
+export function resolveCafeEnabled(setting: boolean | undefined, cafeVisitCount: number): boolean {
+  return setting ?? cafeVisitCount > 0
 }
 
 export type ViewMode = 'simple' | 'detailed'
@@ -667,7 +685,12 @@ export function loadSettings(): AppSettings {
     if (raw) {
       const merged = { ...DEFAULT_SETTINGS, ...JSON.parse(raw) }
       // 保存された値が壊れていても既定に落として動き続ける
-      return { ...merged, vinylColor: toVinylColorId(merged.vinylColor), viewMode: toViewMode(merged.viewMode) }
+      return {
+        ...merged,
+        vinylColor: toVinylColorId(merged.vinylColor),
+        viewMode: toViewMode(merged.viewMode),
+        cafeEnabled: toCafeSetting(merged.cafeEnabled),
+      }
     }
   } catch { /* ignore */ }
   return { ...DEFAULT_SETTINGS }

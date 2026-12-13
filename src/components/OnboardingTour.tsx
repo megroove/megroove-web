@@ -1,5 +1,6 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import RecordDisk from './brew/RecordDisk'
+import { loadSettings } from '../db'
 import { CupIcon, CafeIcon, AnalysisIcon, DownloadIcon } from './icons'
 
 const ONBOARDING_KEY = 'megroove-onboarded'
@@ -12,7 +13,7 @@ function markOnboarded() {
   localStorage.setItem(ONBOARDING_KEY, '1')
 }
 
-const STEPS = [
+const ALL_STEPS: { visual: ReactNode; title: string; body: string; cafeOnly?: boolean }[] = [
   {
     visual: <RecordDisk size={88} />,
     title: 'Megroove へようこそ',
@@ -26,6 +27,8 @@ const STEPS = [
   {
     visual: <span className="text-[#CE9C68]"><CafeIcon size={64} strokeWidth={1.4} /></span>,
     title: 'カフェの一杯も記録できる',
+    // カフェ記録はサブ機能（設定でオンにした人だけ）。ツアーは初めての人に出すので、ふだんは出さない
+    cafeOnly: true,
     body: 'お気に入りのカフェで飲んだドリンクも同じように記録。フレーバーや評価を残せます。',
   },
   {
@@ -42,6 +45,7 @@ const STEPS = [
 
 export default function OnboardingTour({ onDone }: { onDone: () => void }) {
   const [step, setStep] = useState(0)
+  const [steps] = useState(() => ALL_STEPS.filter(s => !s.cafeOnly || loadSettings().cafeEnabled === true))
 
   const finish = () => {
     markOnboarded()
@@ -49,15 +53,15 @@ export default function OnboardingTour({ onDone }: { onDone: () => void }) {
   }
 
   const next = () => {
-    if (step < STEPS.length - 1) {
+    if (step < steps.length - 1) {
       setStep(s => s + 1)
     } else {
       finish()
     }
   }
 
-  const current = STEPS[step]
-  const isLast = step === STEPS.length - 1
+  const current = steps[step]
+  const isLast = step === steps.length - 1
 
   return (
     <div className="fixed inset-0 bg-black/80 flex items-center justify-center z-50 px-5">
@@ -93,7 +97,7 @@ export default function OnboardingTour({ onDone }: { onDone: () => void }) {
         <div className="flex flex-col items-center gap-4 px-6 pb-7">
           {/* ドット */}
           <div className="flex gap-1.5">
-            {STEPS.map((_, i) => (
+            {steps.map((_, i) => (
               <div
                 key={i}
                 className={`rounded-full transition-all duration-200 ${

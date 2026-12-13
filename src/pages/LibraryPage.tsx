@@ -11,6 +11,7 @@ import {
 import { ViewModeLink } from '../components/ViewModeParts'
 import { DATA_RESTORED_EVENT } from '../components/Toast'
 import { CupIcon, CafeIcon, ListIcon, GridIcon, SearchIcon } from '../components/icons'
+import { useCafeEnabled } from '../components/useCafeEnabled'
 import Jacket from '../components/library/Jacket'
 import MonthAlbum from '../components/library/MonthAlbum'
 import OnThisDayCard from '../components/library/OnThisDayCard'
@@ -587,6 +588,9 @@ export default function LibraryPage() {
   const location = useLocation()
   const initTab: LibTab = (location.state as { tab?: LibTab } | null)?.tab ?? 'brew'
   const [tab, setTab] = useState<LibTab>(initTab)
+  // カフェ記録（サブ機能）がオフなら、タブを出さずブリューだけにする（数え終わるまでも出さない）
+  const cafeOn = useCafeEnabled()
+  const activeTab: LibTab = cafeOn ? tab : 'brew'
   const [displayMode, setDisplayMode] = useState<DisplayMode>(loadDisplayMode)
 
   const [viewMode, setViewMode] = useState(() => loadSettings().viewMode)
@@ -628,8 +632,8 @@ export default function LibraryPage() {
       {/* あの日の一杯（1年前の同日±3日に記録があるときだけ。ホームから移した） */}
       <OnThisDayCard />
 
-      {/* タブバー */}
-      <div className="flex border-b border-[#2e2018] mb-1">
+      {/* タブバー（カフェ記録がオンのときだけ） */}
+      {cafeOn && <div className="flex border-b border-[#2e2018] mb-1">
         {(['brew', 'cafe'] as LibTab[]).map(t => (
           <button key={t} type="button" onClick={() => setTab(t)}
             aria-pressed={tab === t}
@@ -650,9 +654,9 @@ export default function LibraryPage() {
             )}
           </button>
         ))}
-      </div>
+      </div>}
 
-      {tab === 'brew'
+      {activeTab === 'brew'
         ? <BrewTab displayMode={displayMode} simple={viewMode === 'simple'} onChangeMode={toggleViewMode} />
         : <CafeTab displayMode={displayMode} simple={viewMode === 'simple'} onChangeMode={toggleViewMode} />
       }

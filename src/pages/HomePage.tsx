@@ -25,7 +25,7 @@ import {
   getBackupReminder, snoozeBackupReminder, countUnbackedRecords,
   hasSeenBackupIntro, markBackupIntroSeen, loadLastExportAt, exportBackup,
   calcCuppingAverage, calcFrequentFlavors,
-  newId, nowISO, estimateCaffeine, calcRatio, loadSettings, localDateKey,
+  newId, nowISO, estimateCaffeine, calcRatio, loadSettings, resolveCafeEnabled, localDateKey,
   DRIP_BAG_DOSE_G,
   withSaveTimeout, saveErrorMessage, crossedEmpty,
   brewDisplayName, isTastingOnly, currentBagId,
@@ -109,6 +109,8 @@ export default function HomePage() {
   const [rateFlavors, setRateFlavors] = useState<string[]>([])
   const [rateCupping, setRateCupping] = useState<CuppingScores>({})
   const [frequentFlavors, setFrequentFlavors] = useState<string[]>([])
+  // カフェ記録（サブ機能）を見せるか。オフなら入口と「最近の一枚」から外す（集計・カフェインには数えたまま）
+  const [cafeOn, setCafeOn] = useState(false)
 
   // 睡眠の朝プロンプト。ポップアップ（午前・1日1回）＋「あとで」後のホームカード（その日は残す）
   const [showSleepModal, setShowSleepModal] = useState(false)
@@ -118,6 +120,8 @@ export default function HomePage() {
     Promise.all([getAllBrews(), getAllBeans(), getAllCafeVisits(), getAllCaffeineIntakes(), getAllRecipes()]).then(
       ([brews, beansList, visits, otherIntakes, recipesList]) => {
         setBeans(beansList)
+        const showCafe = resolveCafeEnabled(loadSettings().cafeEnabled, visits.length)
+        setCafeOn(showCafe)
 
         const beanMap = new Map(beansList.map(b => [b.id, b]))
 
@@ -143,7 +147,7 @@ export default function HomePage() {
           brew: b,
           bean: b.beanId ? beanMap.get(b.beanId) : undefined,
         }))
-        const cafeItems: RecentItem[] = [...visits].reverse().slice(0, 5).map(v => ({
+        const cafeItems: RecentItem[] = (showCafe ? [...visits] : []).reverse().slice(0, 5).map(v => ({
           kind: 'cafe' as const,
           visit: v,
         }))
@@ -494,7 +498,7 @@ export default function HomePage() {
         onPlay={startPlay}
         onQuick={() => setShowQuickSheet(true)}
         onStartBlank={() => navigate('/brew')}
-        onCafe={() => navigate('/cafe')}
+        onCafe={cafeOn ? () => navigate('/cafe') : undefined}
         onTaste={() => setShowTastingSheet(true)}
         onSettings={() => navigate('/settings')}
       />
@@ -657,6 +661,7 @@ export default function HomePage() {
           defaultBean={beans.find(b => b.id === tastingDefaultBeanId)}
           beans={beans}
           frequentFlavors={frequentFlavors}
+          allowCafe={cafeOn}
           saving={tastingSaving}
           onSave={handleTastingSave}
           onClose={() => setShowTastingSheet(false)}

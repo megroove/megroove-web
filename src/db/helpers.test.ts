@@ -27,7 +27,7 @@ import {
   resolvePourCount,
   resolveVinyl,
   saveErrorMessage,
-  toVinylColorId, toViewMode,
+  toVinylColorId, toViewMode, toCafeSetting, resolveCafeEnabled,
   VINYL_COLORS,
 } from './helpers'
 
@@ -220,6 +220,24 @@ describe('toViewMode', () => {
     expect(toViewMode(undefined)).toBe('simple')
     expect(toViewMode('full')).toBe('simple')
     expect(toViewMode(1)).toBe('simple')
+  })
+})
+
+describe('カフェ記録の表示（サブ機能）', () => {
+  it('自分で選んでいなければ、カフェ記録が1件以上あるときだけ見せる（新しい人は隠れ、使っている人からは消えない）', () => {
+    expect(resolveCafeEnabled(undefined, 0)).toBe(false)
+    expect(resolveCafeEnabled(undefined, 1)).toBe(true)
+  })
+  it('自分で選んだ値は記録の有無より優先する', () => {
+    expect(resolveCafeEnabled(false, 12)).toBe(false)
+    expect(resolveCafeEnabled(true, 0)).toBe(true)
+  })
+  it('保存値は true/false だけを認め、それ以外は未設定（自動）に戻す', () => {
+    expect(toCafeSetting(true)).toBe(true)
+    expect(toCafeSetting(false)).toBe(false)
+    expect(toCafeSetting(undefined)).toBeUndefined()
+    expect(toCafeSetting('on')).toBeUndefined()
+    expect(toCafeSetting(1)).toBeUndefined()
   })
 })
 

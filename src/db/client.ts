@@ -146,6 +146,9 @@ export async function getBrewCount(): Promise<number> {
 export async function getAllCafeVisits(): Promise<CafeVisit[]> {
   return (await getDB()).getAllFromIndex('cafeVisits', 'byVisitedAt')
 }
+export async function getCafeVisitCount(): Promise<number> {
+  return (await getDB()).count('cafeVisits')
+}
 export async function getCafeVisit(id: string): Promise<CafeVisit | undefined> {
   return (await getDB()).get('cafeVisits', id)
 }
