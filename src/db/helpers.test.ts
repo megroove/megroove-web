@@ -23,6 +23,7 @@ import {
   loadBrewLayout,
   clampTweakValue,
   estimateCaffeine,
+  estimateOtherCaffeine,
   predictBedtimeResidual,
   resolvePourCount,
   resolveVinyl,
@@ -534,5 +535,12 @@ describe('感想だけの記録', () => {
   it('カフェインは1杯の代表量（8g×12mg）、デカフェは10%', () => {
     expect(estimateTastingCaffeine()).toBe(96)
     expect(estimateTastingCaffeine(true)).toBe(10)
+  })
+})
+
+describe('お店のコーヒー（その他の飲み物）', () => {
+  it('1杯150mL の参考値（コーヒー浸出液 60mg/100mL）で数え、杯数を掛ける', () => {
+    expect(estimateOtherCaffeine('cafe_coffee', 1)).toBe(90)
+    expect(estimateOtherCaffeine('cafe_coffee', 2)).toBe(180)
   })
 })

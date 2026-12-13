@@ -195,12 +195,14 @@ export const EQUIPMENT_TYPE_LABELS: Record<string, string> = {
 
 // ─── コーヒー以外のカフェイン飲料（参考値） ───────────────────────────────────
 // 出典: 食品安全委員会「食品中のカフェイン」ファクトシート（浸出液100mLあたり
-// 紅茶≒30 / せん茶≒20 / ウーロン茶≒20mg。1杯=150mL 前提で算出）。
+// コーヒー≒60 / 紅茶≒30 / せん茶≒20 / ウーロン茶≒20mg。1杯=150mL 前提で算出）。
+// お店のコーヒーはサイズ・種類で2〜3倍変わるため、1杯150mL の控えめな値に留め、調整できることを UI に書く。
 // エナジードリンクは製品により約36〜150mg/本と幅が大きいため、控えめの代表値に留める。
 // コーラは公的表に個別掲載がないため一般的な参考値（350mL缶相当）。
 // いずれも商品・淹れ方・サイズで変動する「一般的な目安・参考値」。断定しない（§12）。
 
 export const CAFFEINE_CATEGORY_LABELS: Record<string, string> = {
+  cafe_coffee: 'お店のコーヒー',
   energy:     'エナジードリンク',
   black_tea:  '紅茶',
   green_tea:  '緑茶',
@@ -211,6 +213,7 @@ export const CAFFEINE_CATEGORY_LABELS: Record<string, string> = {
 
 // 1杯/1本あたりの代表カフェイン量 (mg)。参考値。
 const CAFFEINE_CATEGORY_MG: Record<string, number> = {
+  cafe_coffee: 90, // 60mg/100mL × 150mL
   energy:     80,  // 控えめの代表値（製品により約36〜150mg/本）
   black_tea:  45,  // 30mg/100mL × 150mL
   green_tea:  30,  // 20mg/100mL × 150mL

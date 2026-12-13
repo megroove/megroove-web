@@ -165,6 +165,7 @@ export interface CafeEstimate {
 // ライブラリ・分析・ランキングには一切混ぜない（コーヒー記録の世界観を保つ）。
 
 export type CaffeineCategory =
+  | 'cafe_coffee' // お店のコーヒー（カフェ記録を使わない人の外の一杯。カフェ記録とは別物で、カフェインにだけ数える）
   | 'energy'      // エナジードリンク
   | 'black_tea'   // 紅茶
   | 'green_tea'   // 緑茶（せん茶）

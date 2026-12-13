@@ -13,13 +13,15 @@ import CaffeineGraph from '../components/caffeine/CaffeineGraph'
 import SleepSection from '../components/caffeine/SleepSection'
 import { CupIcon, CafeIcon, DrinkIcon } from '../components/icons'
 import { useToast } from '../components/Toast'
+import { useCafeEnabled } from '../components/useCafeEnabled'
 import { FoldHeader, ViewModeLink } from '../components/ViewModeParts'
 
 function pad(n: number) {
   return n.toString().padStart(2, '0')
 }
 
-const CATEGORY_ORDER: CaffeineCategory[] = ['energy', 'black_tea', 'green_tea', 'oolong_tea', 'cola', 'other']
+// お店のコーヒーを先頭に（コーヒーのアプリなので。カフェ記録を使わない人の外の一杯もここで拾う）
+const CATEGORY_ORDER: CaffeineCategory[] = ['cafe_coffee', 'energy', 'black_tea', 'green_tea', 'oolong_tea', 'cola', 'other']
 
 type IntakeEntry = {
   id?: string          // 'other' のみ（削除用）
@@ -43,12 +45,13 @@ export default function CaffeinePage() {
 
   // その他の飲み物 追加シート
   const [showAddSheet, setShowAddSheet] = useState(false)
-  const [addCategory, setAddCategory] = useState<CaffeineCategory>('energy')
-  const [addPerUnitMg, setAddPerUnitMg] = useState(CAFFEINE_CATEGORY_UNIT_MG.energy) // 1本/1杯あたりの目安（調整可）
+  const [addCategory, setAddCategory] = useState<CaffeineCategory>(CATEGORY_ORDER[0])
+  const [addPerUnitMg, setAddPerUnitMg] = useState(CAFFEINE_CATEGORY_UNIT_MG[CATEGORY_ORDER[0]]) // 1本/1杯あたりの目安（調整可）
   const [addQuantity, setAddQuantity] = useState(1)
   const [addAt, setAddAt] = useState('')
   const [addNote, setAddNote] = useState('')
   const [addSaving, setAddSaving] = useState(false)
+  const cafeOn = useCafeEnabled()
 
   useEffect(() => {
     const id = setInterval(() => setNow(new Date()), 60_000)
@@ -116,8 +119,8 @@ export default function CaffeinePage() {
   }, [reloadKey])
 
   const openAddSheet = () => {
-    setAddCategory('energy')
-    setAddPerUnitMg(CAFFEINE_CATEGORY_UNIT_MG.energy)
+    setAddCategory(CATEGORY_ORDER[0])
+    setAddPerUnitMg(CAFFEINE_CATEGORY_UNIT_MG[CATEGORY_ORDER[0]])
     setAddQuantity(1)
     setAddAt(toDatetimeLocal(nowISO()))
     setAddNote('')
@@ -296,7 +299,7 @@ export default function CaffeinePage() {
         className="bg-[#2E2018] rounded-xl px-4 py-3 flex items-center justify-center gap-2 text-sm text-[#CE9C68] font-medium active:opacity-80"
       >
         <DrinkIcon size={16} />
-        その他の飲み物を追加
+        お店のコーヒー・その他を追加
       </button>
 
       {/* 推移と記録。シンプル表示では畳む（こだわり表示は開いた状態から） */}
@@ -487,8 +490,9 @@ export default function CaffeinePage() {
           残留量は半減期 5.5 時間の一般的なモデルによる概算で、実際の代謝には大きな個人差があります。
         </p>
         <p>
-          コーヒー以外の飲料（紅茶・緑茶・ウーロン茶等）の値は、食品安全委員会「食品中のカフェイン」の
-          浸出液100mLあたりの目安（紅茶約30mg・せん茶約20mg・ウーロン茶約20mg）を1杯150mL換算した参考値です。
+          お店のコーヒーとコーヒー以外の飲料（紅茶・緑茶・ウーロン茶等）の値は、食品安全委員会「食品中のカフェイン」の
+          浸出液100mLあたりの目安（コーヒー約60mg・紅茶約30mg・せん茶約20mg・ウーロン茶約20mg）を1杯150mL換算した参考値です。
+          お店のコーヒーは大きいサイズやショットの数で2〜3倍になることがあります。
           エナジードリンクは製品により約36〜150mg/本と幅が大きいため控えめの目安、コーラは一般的な参考値です。
           いずれも商品・淹れ方・サイズで変動します。
         </p>
@@ -514,7 +518,7 @@ export default function CaffeinePage() {
             className="bg-[#2E2018] rounded-t-2xl w-full max-w-lg p-5 pb-8 flex flex-col gap-4"
             onClick={e => e.stopPropagation()}
           >
-            <h3 className="text-[#F7EFE6] font-semibold">その他の飲み物を追加</h3>
+            <h3 className="text-[#F7EFE6] font-semibold">お店のコーヒー・その他を追加</h3>
 
             {/* カテゴリ選択 */}
             <div>
@@ -535,6 +539,12 @@ export default function CaffeinePage() {
                   </button>
                 ))}
               </div>
+              {/* カフェ記録を使っている人は、同じ一杯を両方に残すと2杯ぶん数えてしまう */}
+              {addCategory === 'cafe_coffee' && cafeOn && (
+                <p className="text-[11px] text-[#A8916F] mt-2 leading-relaxed">
+                  カフェ記録に残した一杯は、自動で数えています（ここに足すと2杯ぶんになります）
+                </p>
+              )}
             </div>
 
             {/* 1本/1杯あたりの目安（参考値を初期表示。缶の表示などが分かれば調整できる） */}
@@ -564,8 +574,11 @@ export default function CaffeinePage() {
                   >＋</button>
                 </div>
               </div>
-              <p className="text-[11px] text-[#6b5a4a] mt-2">
-                商品・サイズで変動する参考値です。分かる場合は缶やパッケージの表示に合わせて調整できます。
+              {/* 参考値の注記は読ませる文言なので 4.5:1 以上の色で（§9・§12） */}
+              <p className="text-[11px] text-[#A8916F] mt-2">
+                {addCategory === 'cafe_coffee'
+                  ? '1杯150mLの参考値です。大きいサイズやショットが多いときは、2〜3倍になることがあります。'
+                  : '商品・サイズで変動する参考値です。分かる場合は缶やパッケージの表示に合わせて調整できます。'}
               </p>
             </div>
 
