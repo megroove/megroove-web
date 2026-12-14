@@ -1,4 +1,5 @@
 import HomeTurntable from './HomeTurntable'
+import { deckTheme } from './deckTheme'
 import type { CrateRecord } from './crate'
 import { CafeIcon, CupIcon, GearIcon, PlayIcon } from '../icons'
 
@@ -37,6 +38,8 @@ interface Props {
 export default function HomeHero({
   greeting, hasRecords, record, onOpenCrate, justSet = false, playing = false, ready = true, onPlay, onQuick, onStartBlank, onCafe, onTaste, onSettings,
 }: Props) {
+  // 台の見た目。いまは既定だけ（選べるようにするときは設定から渡す）
+  const theme = deckTheme(undefined)
   return (
     <div className="flex flex-col gap-4">
       {/* 挨拶＋設定。アプリ名は盤のレーベルに印字してあるので、ここでは繰り返さない */}
@@ -55,6 +58,7 @@ export default function HomeHero({
       {/* 盤（デッキごと1枚の面）。タップでレコード箱 */}
       <div className="space-y-2">
         <HomeTurntable
+          theme={theme}
           armLifted={!hasRecords || !!record}
           discKey={record?.key}
           settle={justSet}
@@ -68,7 +72,7 @@ export default function HomeHero({
             <span className="flex items-baseline justify-between gap-2">
               {/* レーベルにレコード名が載るので、下は何の一杯か（豆と分量） */}
               <span className="truncate">{record.subtitle}</span>
-              <span className="shrink-0 text-[#CE9C68]">タップで選ぶ</span>
+              <span className="shrink-0" style={{ color: theme.captionAccent }}>タップで選ぶ</span>
             </span>
           ) : hasRecords ? '盤をタップしてレコード箱を開く' : 'まずは一杯、記録してみましょう'}
         />
