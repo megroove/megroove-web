@@ -185,6 +185,72 @@ export default function PassportPage() {
     }
   }
 
+  // 産地未登録の豆（パスポートが埋まらない最大の原因なので、ここで直せる）
+  const missingCard = missing.length > 0 && (
+          <div className="bg-[#2E2018] rounded-xl p-4 flex flex-col gap-3">
+      <div>
+        <p className="text-sm text-[#F7EFE6] font-medium">
+          産地が未登録の豆が {missing.length} 件あります
+        </p>
+        <p className="text-xs text-[#A8916F] mt-1 leading-relaxed">
+          登録すると、その杯数ぶんスタンプが増えます。袋の表示や購入ページで確認できます。
+          ブレンドの豆は、ストックの豆編集から複数の産地を入れられます。
+        </p>
+      </div>
+
+      <div className="flex flex-col gap-2">
+        {missing.slice(0, 8).map(({ bean, count }) => (
+          <div key={bean.id} className="bg-[#1a0a05] rounded-lg p-3 flex flex-col gap-2">
+            <div className="flex items-baseline justify-between gap-3">
+              <p className="text-sm text-[#F7EFE6] truncate">{bean.name}</p>
+              <p className="text-[11px] text-[#A8916F] shrink-0">{count}杯</p>
+            </div>
+
+            {editingBeanId === bean.id ? (
+              <div className="flex flex-col gap-2">
+                <OriginInput
+                  value={originDraft}
+                  onChange={setOriginDraft}
+                  recentOrigins={recentOrigins}
+                />
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    onClick={() => saveOrigin(bean)}
+                    disabled={!originDraft.trim() || saving}
+                    className="flex-1 min-h-11 rounded-xl bg-[#993C1D] text-[#F7EFE6] text-sm font-semibold active:opacity-80 disabled:opacity-40"
+                  >
+                    {saving ? '保存中...' : '登録する'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => { setEditingBeanId(null); setOriginDraft('') }}
+                    className="min-h-11 px-4 rounded-xl text-sm text-[#A8916F] active:opacity-70"
+                  >
+                    やめる
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={() => { setEditingBeanId(bean.id); setOriginDraft('') }}
+                className="self-start min-h-11 px-3 rounded-full border border-[#3e3020] text-xs text-[#CE9C68] active:opacity-70"
+              >
+                産地を登録する
+              </button>
+            )}
+          </div>
+        ))}
+        {missing.length > 8 && (
+          <p className="text-[11px] text-[#A8916F] text-center">
+            ほか {missing.length - 8} 件はストックから登録できます
+          </p>
+        )}
+      </div>
+    </div>
+  )
+
   const pct = (passport.visitedCount / passport.totalCountries) * 100
 
   return (
@@ -265,71 +331,8 @@ export default function PassportPage() {
           </div>
         </div>
 
-        {/* 産地未登録の豆（パスポートが埋まらない最大の原因なので、ここで直せる） */}
-        {missing.length > 0 && (
-          <div className="bg-[#2E2018] rounded-xl p-4 flex flex-col gap-3">
-            <div>
-              <p className="text-sm text-[#F7EFE6] font-medium">
-                産地が未登録の豆が {missing.length} 件あります
-              </p>
-              <p className="text-xs text-[#A8916F] mt-1 leading-relaxed">
-                登録すると、その杯数ぶんスタンプが増えます。袋の表示や購入ページで確認できます。
-                ブレンドの豆は、ストックの豆編集から複数の産地を入れられます。
-              </p>
-            </div>
-
-            <div className="flex flex-col gap-2">
-              {missing.slice(0, 8).map(({ bean, count }) => (
-                <div key={bean.id} className="bg-[#1a0a05] rounded-lg p-3 flex flex-col gap-2">
-                  <div className="flex items-baseline justify-between gap-3">
-                    <p className="text-sm text-[#F7EFE6] truncate">{bean.name}</p>
-                    <p className="text-[11px] text-[#A8916F] shrink-0">{count}杯</p>
-                  </div>
-
-                  {editingBeanId === bean.id ? (
-                    <div className="flex flex-col gap-2">
-                      <OriginInput
-                        value={originDraft}
-                        onChange={setOriginDraft}
-                        recentOrigins={recentOrigins}
-                      />
-                      <div className="flex gap-2">
-                        <button
-                          type="button"
-                          onClick={() => saveOrigin(bean)}
-                          disabled={!originDraft.trim() || saving}
-                          className="flex-1 min-h-11 rounded-xl bg-[#993C1D] text-[#F7EFE6] text-sm font-semibold active:opacity-80 disabled:opacity-40"
-                        >
-                          {saving ? '保存中...' : '登録する'}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => { setEditingBeanId(null); setOriginDraft('') }}
-                          className="min-h-11 px-4 rounded-xl text-sm text-[#A8916F] active:opacity-70"
-                        >
-                          やめる
-                        </button>
-                      </div>
-                    </div>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={() => { setEditingBeanId(bean.id); setOriginDraft('') }}
-                      className="self-start min-h-11 px-3 rounded-full border border-[#3e3020] text-xs text-[#CE9C68] active:opacity-70"
-                    >
-                      産地を登録する
-                    </button>
-                  )}
-                </div>
-              ))}
-              {missing.length > 8 && (
-                <p className="text-[11px] text-[#A8916F] text-center">
-                  ほか {missing.length - 8} 件はストックから登録できます
-                </p>
-              )}
-            </div>
-          </div>
-        )}
+        {/* 産地未登録の豆: まだ1か国も無い人には、ここが唯一の次の一歩なので上に出す */}
+        {passport.visitedCount === 0 && missingCard}
 
         {view === 'map' ? null : loading ? (
           <p className="text-[#A8916F] text-sm text-center py-12">読み込み中...</p>
@@ -371,6 +374,9 @@ export default function PassportPage() {
             </div>
           </div>
         )}
+
+        {/* 産地未登録の豆は一番下（2026-12-14 ユーザー要望）。件数が多いと、ジャケットに辿り着くまでのスクロールが長くなり気づきにくいため */}
+        {passport.visitedCount > 0 && missingCard}
       </div>
     </div>
   )
