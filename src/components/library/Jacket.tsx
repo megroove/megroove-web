@@ -1,3 +1,4 @@
+import { useId } from 'react'
 import type { JacketColor } from './jacketColor'
 
 interface Props {
@@ -19,11 +20,19 @@ interface Props {
 // ジャケットの幅（セルに対する割合）。残りは後ろからのぞく盤の取り分になる
 const SLEEVE_WIDTH = '82%'
 
+// のぞく盤の溝（外周だけ）と曲の切れ目
+const JACKET_GAPS = [34, 40.5, 46]
+const JACKET_GROOVES: number[] = []
+for (let r = 30; r < 47; r += 0.72) {
+  if (!JACKET_GAPS.some(g => Math.abs(r - g) < 0.8)) JACKET_GROOVES.push(Math.round(r * 100) / 100)
+}
+
 // 棚に並ぶ1枚。ジャケット（スリーブ）の後ろから盤が右にのぞく、実物の収まり方を写す。
 // 文字は色の上に載るので、色は jacketColor() 側でコントラストを担保してある。
 export default function Jacket({
   photoUrl, color, title, subtitle, caption, rating, unrated, onClick,
 }: Props) {
+  const discId = `${useId()}-disc`
   return (
     <button type="button" onClick={onClick} className="w-full text-left active:opacity-80">
       <div className="relative w-full">
@@ -34,10 +43,26 @@ export default function Jacket({
           style={{ width: SLEEVE_WIDTH, left: `calc(100% - ${SLEEVE_WIDTH})` }}
           aria-hidden
         >
-          <circle cx="50" cy="50" r="49" fill="#140f0c" stroke="#7a5b3a" strokeWidth="0.7" opacity="0.95" />
-          <circle cx="50" cy="50" r="40" fill="none" stroke="#2b2320" strokeWidth="0.7" />
-          <circle cx="50" cy="50" r="31" fill="none" stroke="#2b2320" strokeWidth="0.7" />
-          <circle cx="50" cy="50" r="22" fill="none" stroke="#2b2320" strokeWidth="0.7" />
+          {/* 2026-12-14 ホームの盤と同じ質感に: 光の来る盤面・細かな溝と曲の切れ目・縁の光。
+              スリーブから出ているのは外周（半径30より外）だけなので、溝もそこだけ描く */}
+          <defs>
+            <radialGradient id={discId} cx="40%" cy="32%" r="75%">
+              <stop offset="0%" stopColor="#211b18" />
+              <stop offset="60%" stopColor="#110d0b" />
+              <stop offset="100%" stopColor="#070504" />
+            </radialGradient>
+          </defs>
+          <circle cx="50" cy="50" r="49" fill={`url(#${discId})`} stroke="#7a5b3a" strokeWidth="0.7" opacity="0.95" />
+          {JACKET_GROOVES.map(r => (
+            <circle key={r} cx="50" cy="50" r={r} fill="none" stroke="#2e2723"
+              strokeOpacity={0.4 + 0.3 * Math.sin(r * 3.1) ** 2} strokeWidth="0.3" />
+          ))}
+          {JACKET_GAPS.map(r => (
+            <circle key={r} cx="50" cy="50" r={r} fill="none" stroke="#3b332e" strokeWidth="0.7" />
+          ))}
+          <circle cx="50" cy="50" r="47.6" fill="none" stroke="#2a2320" strokeWidth="0.9" />
+          {/* 縁の光（右上。回らない） */}
+          <path d="M 84.6 15.4 A 49 49 0 0 1 98.2 41" fill="none" stroke="#a89584" strokeOpacity="0.4" strokeWidth="0.6" strokeLinecap="round" />
         </svg>
 
         {/* ジャケット（盤の手前） */}

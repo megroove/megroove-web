@@ -6,6 +6,12 @@ import DeckPlinth from './DeckPlinth'
 // 有料のものは購入の仕組みができるまで「有料（準備中）」として見本だけ見せ、選べない（ユーザー選択 A 案）。
 // 選択中は枠の色だけでなく、✓ と太字でも示す（§9 色だけで示さない）
 
+// 見本の盤の溝（レーベルの外〜縁）
+const SWATCH_GROOVES: number[] = []
+for (let r = 9.5; r < 22; r += 0.55) {
+  if (Math.abs(r - 13.5) > 0.6 && Math.abs(r - 17.5) > 0.6) SWATCH_GROOVES.push(Math.round(r * 100) / 100)
+}
+
 function Swatch({ theme, selected, onPick }: { theme: DeckTheme; selected: boolean; onPick: () => void }) {
   const available = isDeckThemeAvailable(theme)
   const platter = METALS[theme.metal].platter
@@ -36,14 +42,32 @@ function Swatch({ theme, selected, onPick }: { theme: DeckTheme; selected: boole
               <stop offset="100%" stopColor={platter[3]} />
             </linearGradient>
             <filter id={`${gid}s`} x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="1.6" /></filter>
+            <filter id={`${gid}b`} x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="1.1" /></filter>
+            <radialGradient id={`${gid}d`} cx="40%" cy="32%" r="75%">
+              <stop offset="0%" stopColor="#211b18" />
+              <stop offset="60%" stopColor="#110d0b" />
+              <stop offset="100%" stopColor="#070504" />
+            </radialGradient>
+            <mask id={`${gid}m`}>
+              <circle cx="50" cy="37.5" r="22" fill="#fff" />
+              <circle cx="50" cy="37.5" r="9.5" fill="#000" />
+            </mask>
           </defs>
           <circle cx="51" cy="39.5" r="25" fill="#000" opacity="0.55" filter={`url(#${gid}s)`} />
           <circle cx="50" cy="37.5" r="25" fill={`url(#${gid}p)`} />
-          <circle cx="50" cy="37.5" r="22.5" fill="#15110f" />
-          {[20.5, 18, 15.5, 13].map(r => (
-            <circle key={r} cx="50" cy="37.5" r={r} fill="none" stroke="#2e2723" strokeWidth="0.9" />
+          {/* 盤（ホームの盤と同じ質感: 光の来る盤面・細かな溝と曲の切れ目・回らない光の筋） */}
+          <circle cx="50" cy="37.5" r="22.5" fill={`url(#${gid}d)`} />
+          {SWATCH_GROOVES.map(r => (
+            <circle key={r} cx="50" cy="37.5" r={r} fill="none" stroke="#2e2723"
+              strokeOpacity={0.45 + 0.3 * Math.sin(r * 4) ** 2} strokeWidth="0.25" />
+          ))}
+          {[13.5, 17.5].map(r => (
+            <circle key={r} cx="50" cy="37.5" r={r} fill="none" stroke="#3b332e" strokeWidth="0.55" />
           ))}
           <circle cx="50" cy="37.5" r="8.5" fill="#993C1D" />
+          <circle cx="50" cy="37.5" r="1" fill="#b8ada3" />
+          <path d="M50 37.5 L43 14 L52 14 Z M50 37.5 L57 61 L48 61 Z" fill="#efe3d4" opacity="0.12"
+            mask={`url(#${gid}m)`} filter={`url(#${gid}b)`} />
         </svg>
         {selected && (
           <span className="absolute top-1 right-1 w-5 h-5 rounded-full bg-[#993C1D] text-[#F7EFE6] text-[11px] font-bold flex items-center justify-center">✓</span>

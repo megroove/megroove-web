@@ -36,7 +36,11 @@ export default function DiscReveal({ x, y }: { x: number; y: number }) {
         ref={grooves}
         className="absolute inset-0"
         style={{
-          background: `repeating-radial-gradient(circle at ${x}px ${y}px, #0c0907 0 7px, #2b2320 7px 8.5px)`,
+          // 2026-12-14 ホームの盤と同じ細かな溝に（1.4px ごとの溝＋ときどき曲の切れ目の明るい帯）
+          background: [
+            `repeating-radial-gradient(circle at ${x}px ${y}px, transparent 0 46px, rgba(59,51,46,0.9) 46px 47.6px, transparent 47.6px 62px)`,
+            `repeating-radial-gradient(circle at ${x}px ${y}px, #0c0907 0 0.8px, #231c18 0.8px 1.4px)`,
+          ].join(', '),
         }}
       />
     </div>

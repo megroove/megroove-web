@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from 'react'
 import RecordDisk from './brew/RecordDisk'
+import VinylGloss from './brew/VinylGloss'
 import { loadSettings } from '../db'
 import { CupIcon, CafeIcon, AnalysisIcon, DownloadIcon } from './icons'
 
@@ -15,7 +16,7 @@ function markOnboarded() {
 
 const ALL_STEPS: { visual: ReactNode; title: string; body: string; cafeOnly?: boolean }[] = [
   {
-    visual: <RecordDisk size={88} />,
+    visual: <span className="relative block"><RecordDisk size={88} /><VinylGloss size={88} /></span>,
     title: 'Megroove へようこそ',
     body: 'こだわりの一杯を、ずっと記録しよう。\nコーヒーとレコードの世界観で、あなただけのログを残せます。',
   },

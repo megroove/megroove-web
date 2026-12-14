@@ -3,6 +3,7 @@ import type { RoastLevel, Rarity } from '../../db'
 import { loadSettings, resolveVinyl, RARITIES } from '../../db'
 import RecordDisk from './RecordDisk'
 import VinylGloss from './VinylGloss'
+import ToneArm from './ToneArm'
 import { RARITY_STYLE, rarityOf } from '../passport/rarity'
 
 const MILESTONES = new Set([1, 10, 30, 50, 100, 200, 365, 500, 1000])
@@ -195,12 +196,9 @@ export default function SaveAnimation({
           height="88"
           viewBox="0 0 64 88"
           className="absolute -top-3 -right-8"
-          style={{ animation: 'arm-drop 0.35s 0.55s ease-in both', transformOrigin: '44px 12px' }}
+          style={{ animation: 'arm-drop 0.35s 0.55s ease-in both', transformOrigin: '44px 12px', overflow: 'visible' }}
         >
-          <circle cx="44" cy="12" r="9" fill="#2E2018" stroke="#CE9C68" strokeWidth="1.5" />
-          <circle cx="44" cy="12" r="3" fill="#CE9C68" />
-          <line x1="44" y1="12" x2="26" y2="58" stroke="#CE9C68" strokeWidth="2.5" strokeLinecap="round" />
-          <line x1="26" y1="58" x2="18" y2="72" stroke="#CE9C68" strokeWidth="4.5" strokeLinecap="round" />
+          <ToneArm />
         </svg>
       </div>
       <p

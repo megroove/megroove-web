@@ -26,44 +26,108 @@ function fitText(ctx: CanvasRenderingContext2D, text: string, maxWidth: number):
 
 function drawDisc(ctx: CanvasRenderingContext2D, cx: number, cy: number, r: number, year: number) {
   ctx.save()
+  // 2026-12-14 ホームの盤と同じ質感に: 左上から光の来る盤面・細かな溝と曲の切れ目・紙らしいレーベル・
+  // 金属のスピンドル・中心を通る2本の光の帯・左上の縁の光。ctx.filter（ぼかし）は Safari で効かないので使わず、
+  // 光の帯は中心から外へ薄れるグラデーションで描く
+  const labelR = r * 0.38
 
   // 盤
-  const disc = ctx.createRadialGradient(cx - r * 0.2, cy - r * 0.25, r * 0.1, cx, cy, r)
-  disc.addColorStop(0, '#1c1714')
-  disc.addColorStop(1, '#0c0907')
+  const disc = ctx.createRadialGradient(cx - r * 0.2, cy - r * 0.36, r * 0.05, cx, cy, r)
+  disc.addColorStop(0, '#211b18')
+  disc.addColorStop(0.6, '#110d0b')
+  disc.addColorStop(1, '#070504')
   ctx.fillStyle = disc
   ctx.beginPath()
   ctx.arc(cx, cy, r, 0, Math.PI * 2)
   ctx.fill()
 
-  // 溝
-  ctx.strokeStyle = '#2b2320'
-  ctx.lineWidth = Math.max(1, r * 0.012)
-  for (let i = 0.92; i > 0.44; i -= 0.07) {
+  // 細かな溝と曲の切れ目
+  const gaps = [0.54, 0.65, 0.76, 0.87]
+  const step = r * 0.0115
+  ctx.lineWidth = Math.max(0.6, step * 0.5)
+  for (let rr = labelR + r * 0.03; rr < r * 0.985; rr += step) {
+    if (gaps.some(g => Math.abs(rr - r * g) < step * 1.2)) continue
+    ctx.strokeStyle = `rgba(46,39,35,${(0.45 + 0.35 * Math.sin(rr * 0.9) ** 2).toFixed(2)})`
     ctx.beginPath()
-    ctx.arc(cx, cy, r * i, 0, Math.PI * 2)
+    ctx.arc(cx, cy, rr, 0, Math.PI * 2)
+    ctx.stroke()
+  }
+  ctx.strokeStyle = 'rgba(59,51,46,0.9)'
+  ctx.lineWidth = r * 0.013
+  for (const g of gaps) {
+    ctx.beginPath()
+    ctx.arc(cx, cy, r * g, 0, Math.PI * 2)
     ctx.stroke()
   }
 
-  // レーベル（年を刷る）
-  ctx.fillStyle = CORAL
+  // 光の帯（溝の面だけ。中心から外へ薄れる）
+  ctx.save()
   ctx.beginPath()
-  ctx.arc(cx, cy, r * 0.38, 0, Math.PI * 2)
+  ctx.arc(cx, cy, r * 0.99, 0, Math.PI * 2)
+  ctx.arc(cx, cy, labelR + r * 0.02, 0, Math.PI * 2, true)
+  ctx.clip()
+  // ぼかしの代わりに、幅の違う薄い扇を重ねて輪郭をやわらげる
+  for (const [dir, alpha] of [[-1, 0.035], [1, 0.024]] as const) {
+    for (const w of [0.04, 0.09, 0.14, 0.2, 0.26]) {
+      const g = ctx.createLinearGradient(cx, cy, cx - dir * r * 0.12, cy + dir * r)
+      g.addColorStop(0, 'rgba(239,227,212,0)')
+      g.addColorStop(0.5, `rgba(239,227,212,${alpha})`)
+      g.addColorStop(1, `rgba(239,227,212,${alpha * 0.7})`)
+      ctx.fillStyle = g
+      ctx.beginPath()
+      ctx.moveTo(cx, cy)
+      ctx.lineTo(cx - dir * r * (0.12 + w), cy + dir * r * 1.1)
+      ctx.lineTo(cx - dir * r * (0.12 - w), cy + dir * r * 1.1)
+      ctx.closePath()
+      ctx.fill()
+    }
+  }
+  ctx.restore()
+
+  // 縁と縁の光（左上）
+  ctx.strokeStyle = '#3d3430'
+  ctx.lineWidth = Math.max(1, r * 0.007)
+  ctx.beginPath()
+  ctx.arc(cx, cy, r, 0, Math.PI * 2)
+  ctx.stroke()
+  ctx.strokeStyle = 'rgba(168,149,132,0.4)'
+  ctx.lineWidth = r * 0.011
+  ctx.lineCap = 'round'
+  ctx.beginPath()
+  ctx.arc(cx, cy, r * 0.995, Math.PI + 0.35, Math.PI * 1.5 + 0.6)
+  ctx.stroke()
+
+  // レーベル（年を刷る）。紙らしく中央が少し明るい
+  const label = ctx.createRadialGradient(cx - labelR * 0.1, cy - labelR * 0.2, 0, cx, cy, labelR)
+  label.addColorStop(0, '#A84626')
+  label.addColorStop(1, '#8E391E')
+  ctx.fillStyle = label
+  ctx.beginPath()
+  ctx.arc(cx, cy, labelR, 0, Math.PI * 2)
   ctx.fill()
+  ctx.strokeStyle = 'rgba(247,239,230,0.18)'
+  ctx.lineWidth = Math.max(1, r * 0.005)
+  ctx.beginPath()
+  ctx.arc(cx, cy, labelR * 0.94, 0, Math.PI * 2)
+  ctx.stroke()
 
   ctx.fillStyle = CREAM
   ctx.textAlign = 'center'
   ctx.textBaseline = 'middle'
-  ctx.font = `700 ${Math.round(r * 0.26)}px ${FONT}`
-  ctx.fillText(String(year), cx, cy - r * 0.04)
+  ctx.font = `700 ${Math.round(r * 0.22)}px ${FONT}`
+  ctx.fillText(String(year), cx, cy - r * 0.13)
   ctx.font = `400 ${Math.round(r * 0.075)}px ${FONT}`
   ctx.fillStyle = 'rgba(247,239,230,0.75)'
-  ctx.fillText('MEGROOVE', cx, cy + r * 0.16)
+  ctx.fillText('MEGROOVE', cx, cy + r * 0.17)
 
-  // スピンドル穴
-  ctx.fillStyle = '#140b07'
+  // スピンドル（金属）
+  const spindle = ctx.createRadialGradient(cx - r * 0.012, cy - r * 0.012, 0, cx, cy, r * 0.03)
+  spindle.addColorStop(0, '#cfc6bc')
+  spindle.addColorStop(0.6, '#6d655e')
+  spindle.addColorStop(1, '#2e2925')
+  ctx.fillStyle = spindle
   ctx.beginPath()
-  ctx.arc(cx, cy, r * 0.035, 0, Math.PI * 2)
+  ctx.arc(cx, cy, r * 0.03, 0, Math.PI * 2)
   ctx.fill()
 
   ctx.restore()

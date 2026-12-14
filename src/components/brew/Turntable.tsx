@@ -1,6 +1,7 @@
 import type { VinylPalette } from '../../db'
 import RecordDisk from './RecordDisk'
 import VinylGloss from './VinylGloss'
+import ToneArm from './ToneArm'
 
 // トーンアームの進行: 外周着地から4分（240秒）かけて最内周へ（超過後は留まる）。
 // 針は装飾で、正確な時間は常に数字が主表示
@@ -58,12 +59,10 @@ export default function Turntable({
             transform: `rotate(${armDeg}deg)`,
             transformOrigin: '68.75% 13.64%',
             transition: 'transform 0.3s linear',
+            overflow: 'visible',
           }}
         >
-          <circle cx="44" cy="12" r="9" fill="#2E2018" stroke="#CE9C68" strokeWidth="1.5" />
-          <circle cx="44" cy="12" r="3" fill="#CE9C68" />
-          <line x1="44" y1="12" x2="26" y2="58" stroke="#CE9C68" strokeWidth="2.5" strokeLinecap="round" />
-          <line x1="26" y1="58" x2="18" y2="72" stroke="#CE9C68" strokeWidth="4.5" strokeLinecap="round" />
+          <ToneArm />
         </svg>
       </div>
     </div>

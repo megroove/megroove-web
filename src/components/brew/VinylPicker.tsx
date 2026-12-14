@@ -1,3 +1,4 @@
+import RecordDisk from './RecordDisk'
 import type { RoastLevel, VinylColorId } from '../../db'
 import { VINYL_COLORS, resolveVinyl } from '../../db'
 
@@ -25,16 +26,8 @@ export default function VinylPicker({ value, onChange, roastLevel }: Props) {
               selected ? 'bg-[#3e3020] border-[#CE9C68]' : 'bg-[#2E2018] border-[#3e3020]'
             }`}
           >
-            {/* 色見本は小さな盤（溝とレーベルまで描いて実物と対応させる） */}
-            <span
-              className="w-8 h-8 rounded-full shrink-0 flex items-center justify-center"
-              style={{ background: palette.disk, border: `1px solid ${palette.rim}` }}
-            >
-              <span
-                className="w-3 h-3 rounded-full"
-                style={{ background: palette.label }}
-              />
-            </span>
+            {/* 色見本は小さな盤（共通の RecordDisk＝抽出中・保存演出と同じ描き方） */}
+            <span className="shrink-0"><RecordDisk size={32} vinyl={palette} /></span>
             <span className={`text-xs ${selected ? 'text-[#F7EFE6] font-medium' : 'text-[#CE9C68]'}`}>
               {name}
             </span>

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import RecordDisk from '../brew/RecordDisk'
+import VinylGloss from '../brew/VinylGloss'
 import { CameraIcon } from '../icons'
 import {
   labelScanErrorMessage, quotaFromError, quotaNotice, type BeanLabelResult, type LabelQuota,
@@ -162,7 +163,11 @@ export default function LabelScanSection({ listImage, onResult }: Props) {
 
       {analyzing ? (
         <div className="py-6 flex flex-col items-center gap-3" role="status" aria-live="polite">
-          <div style={{ animation: 'disk-spin 1.8s linear infinite' }}><RecordDisk size={84} /></div>
+          {/* 光沢は回さない（回る盤の外に重ねる） */}
+          <div className="relative">
+            <div style={{ animation: 'disk-spin 1.8s linear infinite' }}><RecordDisk size={84} /></div>
+            <VinylGloss size={84} />
+          </div>
           <p className="text-sm text-[#CE9C68]">ラベルを読んでいます…</p>
         </div>
       ) : (

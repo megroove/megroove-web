@@ -1,3 +1,4 @@
+import RecordDisk from '../brew/RecordDisk'
 import { useEffect, useRef, useState } from 'react'
 import type { Crate, CrateRecord } from './crate'
 import { prefersReducedMotion } from '../motion'
@@ -35,16 +36,18 @@ function Jacket({ r, selected, pulling, onPick }: {
       style={pulling ? { zIndex: 20 } : undefined}
     >
       <span className="relative block w-28 h-28">
-      {/* スリーブの中の盤（ふだんは隠れている） */}
+      {/* スリーブの中の盤（ふだんは隠れている）。w-28 の枠の inset-1 ＝ 104px */}
       <span
         aria-hidden
         className="absolute inset-1 rounded-full"
         style={{
-          background: 'radial-gradient(circle, #993C1D 0 27%, #0c0907 28% 31%, #2b2320 32%, #0c0907 34% 52%, #2b2320 53%, #0c0907 55% 75%, #2b2320 76%, #0c0907 78%)',
           transform: pulling ? 'translateX(48%) rotate(40deg)' : 'translateX(0)',
           transition: `transform ${PULL_MS}ms ease-out`,
         }}
-      />
+      >
+        {/* 2026-12-14 ホームの盤と同じ質感の盤（共通の RecordDisk） */}
+        <RecordDisk size={104} />
+      </span>
       <span
         className={`absolute inset-0 block rounded-lg overflow-hidden ${selected ? 'ring-2 ring-[#CE9C68] ring-offset-2 ring-offset-[#2E2018]' : ''}`}
         style={{
