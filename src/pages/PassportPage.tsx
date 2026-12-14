@@ -2,7 +2,7 @@ import { useState, useEffect, useMemo, useCallback, lazy, Suspense } from 'react
 import { useNavigate } from 'react-router-dom'
 import type { Bean } from '../db'
 import {
-  getAllBrews, getAllBeans, getAllCafeVisits, putBean,
+  getAllBrews, getAllBeans, getAllCafeVisits, putBean, loadSettings, saveSettings,
   withSaveTimeout, saveErrorMessage,
 } from '../db'
 import type { ContinentProgress, PassportStamp, RarityProgress } from '../components/passport/passportStats'
@@ -11,6 +11,9 @@ import { recordsByCountry, type MapRecord } from '../components/passport/mapReco
 import CountrySheet from '../components/passport/CountrySheet'
 import { WORLD_ASPECT } from '../components/passport/mapGeometry'
 import CountryJacket from '../components/passport/CountryJacket'
+import { DeckBuildCard, DeckBuildSheet } from '../components/passport/DeckBuildCard'
+import { loadDeckBuild, saveDeckBuild, settleBuild, type DeckBuild } from '../components/home/deckBuild'
+import { DECK_THEMES, deckTheme, type DeckThemeId } from '../components/home/deckTheme'
 import { RARITY_STYLE, rarityOf } from '../components/passport/rarity'
 import OriginInput from '../components/OriginInput'
 import EmptyState from '../components/EmptyState'
@@ -153,6 +156,36 @@ export default function PassportPage() {
   useEffect(() => { load() }, [load])
 
   const passport = useMemo(() => calcPassport(brews, beans, visits), [brews, beans, visits])
+
+  // レコード台の組み立て。部品は記録から数え、そろっていれば開いたときに完成させる（さかのぼって数えた部品でも完成する）
+  const [deckBuild, setDeckBuild] = useState<DeckBuild>(loadDeckBuild)
+  const [deckSheet, setDeckSheet] = useState(false)
+  const [justCompleted, setJustCompleted] = useState<DeckThemeId | null>(null)
+  const [currentDeck, setCurrentDeck] = useState<DeckThemeId>(() => deckTheme(loadSettings().deckTheme, loadDeckBuild().done).id)
+  const applyDeck = useCallback((id: DeckThemeId) => {
+    saveSettings({ ...loadSettings(), deckTheme: id })
+    setCurrentDeck(id)
+    showToast('ホームのレコード台を変えました', { type: 'success' })
+  }, [showToast])
+  // quiet＝シートの中で完成したとき（シートの先頭で見せるのでトーストは重ねない）
+  const settle = useCallback((b: DeckBuild, quiet = false) => {
+    const { build, completed } = settleBuild(b, passport.singleCount)
+    saveDeckBuild(build)
+    setDeckBuild(build)
+    if (completed) {
+      setJustCompleted(completed)
+      if (quiet) return
+      const name = DECK_THEMES.find(t => t.id === completed)?.name
+      showToast(`レコード台「${name}」が完成しました`, {
+        type: 'success',
+        action: { label: 'ホームで使う', onClick: () => applyDeck(completed) },
+      })
+    }
+  }, [passport.singleCount, showToast, applyDeck])
+  useEffect(() => {
+    if (!loading) settle(loadDeckBuild())
+  }, [loading, settle])
+  const pickTarget = (id: DeckThemeId) => settle({ ...deckBuild, target: id }, true)
   const mapRecords = useMemo(() => recordsByCountry(brews, beans, visits), [brews, beans, visits])
   const [view, setView] = useState<PassportView>(loadView)
   const changeView = (v: PassportView) => {
@@ -330,6 +363,22 @@ export default function PassportPage() {
             </p>
           </div>
         </div>
+
+        {/* 組み立て中のレコード台（パスポートのご褒美）。小さく置いてジャケットを押し出さない */}
+        {!loading && (
+          <DeckBuildCard build={deckBuild} earned={passport.singleCount} onOpen={() => setDeckSheet(true)} />
+        )}
+        {deckSheet && (
+          <DeckBuildSheet
+            build={deckBuild}
+            earned={passport.singleCount}
+            current={currentDeck}
+            completed={justCompleted}
+            onPickTarget={pickTarget}
+            onUse={applyDeck}
+            onClose={() => { setDeckSheet(false); setJustCompleted(null) }}
+          />
+        )}
 
         {/* 産地未登録の豆: まだ1か国も無い人には、ここが唯一の次の一歩なので上に出す */}
         {passport.visitedCount === 0 && missingCard}

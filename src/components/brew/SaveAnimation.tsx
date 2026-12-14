@@ -20,6 +20,8 @@ interface Props {
   /** はじめて記録した産地（国）。あれば演出に一言添える。時間は延ばさない。
    *  ブレンドは1杯で複数の国が同時に初めてになりうるので配列で受ける */
   newCountries?: string[]
+  /** パスポートのご褒美: 部品が届いた／台が完成したときの一言（2026-12-14） */
+  partLine?: string | null
 }
 
 function Confetti() {
@@ -94,7 +96,7 @@ function NewCountryLine({ countries, className, style }: {
 }
 
 export default function SaveAnimation({
-  brewCount, onDone, rated = true, message = '一杯を記録しました', roastLevel, newCountries = [],
+  brewCount, onDone, rated = true, message = '一杯を記録しました', roastLevel, newCountries = [], partLine,
 }: Props) {
   const isMilestone = MILESTONES.has(brewCount)
   // 盤の色はユーザーの設定に従う（抽出中の画面と同じ値）
@@ -155,6 +157,7 @@ export default function SaveAnimation({
           ) : (
             <p className="text-[#A8916F] text-xs mt-1">味の評価は、飲んでからでも</p>
           )}
+          {partLine && <p className="text-[#F7EFE6] text-xs mt-1.5">{partLine}</p>}
         </div>
         <p
           className="absolute bottom-16 text-xs text-[#6b5a4a]"
@@ -212,6 +215,9 @@ export default function SaveAnimation({
           countries={newCountries}
           style={{ animation: 'disk-in 0.45s 0.9s ease-out both' }}
         />
+      )}
+      {partLine && (
+        <p className="text-[#F7EFE6] text-xs" style={{ animation: 'disk-in 0.45s 1.05s ease-out both' }}>{partLine}</p>
       )}
       {/* 余韻を延ばした分、急ぐ人向けに「タップで進む」を遅れて淡く表示 */}
       <p

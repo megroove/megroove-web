@@ -32,3 +32,12 @@ describe('レコード台のテーマ', () => {
     }
   })
 })
+
+describe('パスポートで完成させた有料の台', () => {
+  it('完成した台だけ選べ、ほかの有料は既定のまま', () => {
+    const oak = DECK_THEMES.find(t => t.id === 'oak')!
+    expect(isDeckThemeAvailable(oak, ['oak'])).toBe(true)
+    expect(deckTheme('oak', ['oak']).id).toBe('oak')
+    expect(deckTheme('marble', ['oak']).id).toBe(DEFAULT_DECK_THEME)
+  })
+})

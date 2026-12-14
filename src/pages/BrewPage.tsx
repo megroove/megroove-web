@@ -25,7 +25,9 @@ import EquipmentSection from '../components/brew/EquipmentSection'
 import SaveAnimation from '../components/brew/SaveAnimation'
 import ExtractionTimeInput from '../components/brew/ExtractionTimeInput'
 import RecordDisk from '../components/brew/RecordDisk'
-import { newCountriesFor } from '../components/passport/passportStats'
+import { calcPassport, newCountriesFor } from '../components/passport/passportStats'
+import { arrivedPart, loadDeckBuild, saveDeckBuild, settleBuild } from '../components/home/deckBuild'
+import { DECK_THEMES } from '../components/home/deckTheme'
 import BrewingOverlay from '../components/brew/BrewingOverlay'
 import { useToast } from '../components/Toast'
 import OriginInput from '../components/OriginInput'
@@ -147,6 +149,7 @@ export default function BrewPage() {
   const [showSaveAnim, setShowSaveAnim] = useState(false)
   const [savedBrewCount, setSavedBrewCount] = useState(0)
   const [savedRated, setSavedRated] = useState(true) // 保存時に評価が付いていたか（演出の出し分け用）
+  const [savedPartLine, setSavedPartLine] = useState<string | null>(null) // パスポートのご褒美（部品・台の完成）
   const [savedNewCountries, setSavedNewCountries] = useState<string[]>([]) // はじめての産地なら演出に添える（ブレンドは複数ありうる）
   const [saving, setSaving] = useState(false)
   // この一杯で残量が尽きた豆。保存演出のあと「飲み切りにする」を提案する（自動では切り替えない）
@@ -451,6 +454,19 @@ export default function BrewPage() {
         createdAt: nowISO(),
         ...buildBrewFields(),
         brewedAt: fromDatetimeLocal(brewedAtLocal),
+      }
+      // 部品（シングルで味わった国の数）が増えたか。今の一杯を足した前後で数える（ブレンドだけの国がシングルになった場合も届く）
+      {
+        const before = calcPassport(allBrews, allBeansNow, allVisits).singleCount
+        const after = calcPassport([...allBrews, brew], allBeansNow, allVisits).singleCount
+        const build = loadDeckBuild()
+        const part = arrivedPart(build, before, after)
+        const { build: settled, completed } = settleBuild(build, after)
+        if (completed) saveDeckBuild(settled)
+        setSavedPartLine(
+          completed ? `レコード台「${DECK_THEMES.find(t => t.id === completed)?.name}」が完成しました`
+            : part ? `部品が届きました（${part}）` : null,
+        )
       }
       emptiedBeanRef.current =
         selectedBean && !isDripBag && crossedEmpty(selectedBean, allBrews, brew.doseG) ? selectedBean : null
@@ -1144,6 +1160,7 @@ export default function BrewPage() {
           rated={savedRated}
           roastLevel={selectedBean?.roastLevel}
           newCountries={savedNewCountries}
+          partLine={savedPartLine}
           onDone={handleAnimDone}
         />
       )}

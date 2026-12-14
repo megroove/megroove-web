@@ -12,8 +12,13 @@ for (let r = 9.5; r < 22; r += 0.55) {
   if (Math.abs(r - 13.5) > 0.6 && Math.abs(r - 17.5) > 0.6) SWATCH_GROOVES.push(Math.round(r * 100) / 100)
 }
 
-function Swatch({ theme, selected, onPick }: { theme: DeckTheme; selected: boolean; onPick: () => void }) {
-  const available = isDeckThemeAvailable(theme)
+export function Swatch({ theme, selected, onPick, available = isDeckThemeAvailable(theme), note }: {
+  theme: DeckTheme; selected: boolean; onPick: () => void
+  /** 選べるか（既定は無料のものだけ）。パスポートで完成させた台は呼ぶ側が true を渡す */
+  available?: boolean
+  /** 名前の下に添える一言（「完成」など） */
+  note?: string
+}) {
   const platter = METALS[theme.metal].platter
   const gid = useId().replace(/:/g, '')
   return (
@@ -75,23 +80,30 @@ function Swatch({ theme, selected, onPick }: { theme: DeckTheme; selected: boole
       </span>
       <span className={`text-[11px] leading-tight ${selected ? 'text-[#F7EFE6] font-semibold' : 'text-[#CE9C68]'}`}>
         {theme.name}
+        {note && <span className="block text-[10px] text-[#A8916F] font-normal">{note}</span>}
       </span>
     </button>
   )
 }
 
-export default function DeckThemePicker({ value, onChange }: { value: DeckThemeId; onChange: (id: DeckThemeId) => void }) {
-  const free = DECK_THEMES.filter(isDeckThemeAvailable)
-  const pro = DECK_THEMES.filter(t => !isDeckThemeAvailable(t))
+export default function DeckThemePicker({ value, onChange, unlocked = [] }: {
+  value: DeckThemeId; onChange: (id: DeckThemeId) => void
+  /** パスポートで完成させた有料の台（選べる） */
+  unlocked?: readonly string[]
+}) {
+  const free = DECK_THEMES.filter(t => t.tier === 'free')
+  const built = DECK_THEMES.filter(t => t.tier === 'pro' && unlocked.includes(t.id))
+  const pro = DECK_THEMES.filter(t => t.tier === 'pro' && !unlocked.includes(t.id))
   return (
     <div className="flex flex-col gap-4">
       <div className="grid grid-cols-3 gap-3">
         {free.map(t => <Swatch key={t.id} theme={t} selected={t.id === value} onPick={() => onChange(t.id)} />)}
+        {built.map(t => <Swatch key={t.id} theme={t} selected={t.id === value} onPick={() => onChange(t.id)} available note="組み立てた台" />)}
       </div>
       {pro.length > 0 && (
         <div className="flex flex-col gap-2">
           <p className="text-xs text-[#CE9C68]">
-            有料（準備中）<span className="text-[#A8916F]"> — 購入の仕組みを準備しています。いまは見本だけご覧いただけます</span>
+            有料<span className="text-[#A8916F]"> — パスポートで国を集めると届く部品で組み立てられます（購入の仕組みは準備中）</span>
           </p>
           <div className="grid grid-cols-3 gap-3 opacity-90">
             {pro.map(t => <Swatch key={t.id} theme={t} selected={false} onPick={() => {}} />)}

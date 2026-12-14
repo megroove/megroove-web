@@ -146,16 +146,19 @@ export const DEFAULT_DECK_THEME: DeckThemeId = 'classic'
 
 const DEFAULT = DECK_THEMES.find(t => t.id === DEFAULT_DECK_THEME)!
 
-/** いま選べるか。購入の仕組みができるまでは無料のものだけ */
-export function isDeckThemeAvailable(t: DeckTheme): boolean {
-  return t.tier === 'free'
+/**
+ * いま選べるか。無料のもの＋パスポートのご褒美で完成させた有料の台（deckBuild.ts の unlockedDecks()）。
+ * 購入の仕組みができたら、買ったものもここで足す
+ */
+export function isDeckThemeAvailable(t: DeckTheme, unlocked: readonly string[] = []): boolean {
+  return t.tier === 'free' || unlocked.includes(t.id)
 }
 
 /**
  * 保存された値を描くテーマに寄せる。知らない値・欠けた値・まだ選べない（有料の）テーマは既定で描く
  * （設定が壊れていても、有料のものが紛れ込んでも、ホームは必ず描ける）
  */
-export function deckTheme(id: unknown): DeckTheme {
+export function deckTheme(id: unknown, unlocked: readonly string[] = []): DeckTheme {
   const t = DECK_THEMES.find(x => x.id === id)
-  return t && isDeckThemeAvailable(t) ? t : DEFAULT
+  return t && isDeckThemeAvailable(t, unlocked) ? t : DEFAULT
 }

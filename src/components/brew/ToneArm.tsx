@@ -1,6 +1,7 @@
 import { useId } from 'react'
 import { loadSettings } from '../../db'
 import { deckTheme, METALS } from '../home/deckTheme'
+import { unlockedDecks } from '../home/deckBuild'
 
 // 抽出中の盤と保存演出のトーンアーム（64×88 の箱・支点は (44,12)）。
 // 2026-12-14 ホームの盤と同じ金属の腕にそろえた（カウンターウェイト・ヘッドシェルとカートリッジ・指かけ・腕の影）。
@@ -19,7 +20,7 @@ const HEAD_DEG = (Math.atan2(UY, UX) * 180) / Math.PI + 90
 
 export default function ToneArm() {
   const id = useId()
-  const t = METALS[deckTheme(loadSettings().deckTheme).metal]
+  const t = METALS[deckTheme(loadSettings().deckTheme, unlockedDecks()).metal]
   const armId = `${id}-a`
   const metalId = `${id}-m`
   const headId = `${id}-h`

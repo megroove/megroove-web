@@ -659,6 +659,11 @@ export interface AppSettings {
    * 読むときは必ず deckTheme() を通す（知らない値・まだ選べない有料のものは既定で描く）
    */
   deckTheme?: string
+  /**
+   * パスポートのご褒美で組み立てるレコード台（2026-12-14）。target＝組み立て中の台、done＝完成した台（取り上げない）。
+   * 部品の数は保存せず記録から数える（シングルで味わった国の数）。読むときは必ず home/deckBuild.ts の toDeckBuild() を通す
+   */
+  deckBuild?: { target?: string; done?: string[] }
 }
 
 /** 保存された値をカフェ記録の設定に寄せる。true/false 以外は未設定（自動） */

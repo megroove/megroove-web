@@ -1,5 +1,6 @@
 import HomeTurntable from './HomeTurntable'
 import { deckTheme } from './deckTheme'
+import { unlockedDecks } from './deckBuild'
 import { loadSettings } from '../../db'
 import type { CrateRecord } from './crate'
 import { CafeIcon, CupIcon, GearIcon, PlayIcon } from '../icons'
@@ -40,7 +41,7 @@ export default function HomeHero({
   greeting, hasRecords, record, onOpenCrate, justSet = false, playing = false, ready = true, onPlay, onQuick, onStartBlank, onCafe, onTaste, onSettings,
 }: Props) {
   // レコード台の見た目（設定で選ぶ。有料のもの・知らない値は既定で描く）
-  const theme = deckTheme(loadSettings().deckTheme)
+  const theme = deckTheme(loadSettings().deckTheme, unlockedDecks())
   return (
     <div className="flex flex-col gap-4">
       {/* 挨拶＋設定。アプリ名は盤のレーベルに印字してあるので、ここでは繰り返さない */}
