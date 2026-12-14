@@ -1,8 +1,8 @@
-import { NavLink } from 'react-router-dom'
+import { NavLink, useLocation } from 'react-router-dom'
 import { HomeIcon, DiscIcon, GlobeIcon, AnalysisIcon, CaffeineIcon } from './icons'
 
 // 2026-12-14 コンセプトの絞り込み（段階5・ユーザー選択 B）: 主機能の産地パスポートを下タブへ。
-// ストックは下タブから外し、ホーム右上（歯車の左）と設定画面から開く
+// ストックはライブラリの中（「記録｜ストック」の切り替え）に組み込んだ＝/stock でも「ライブラリ」を選択中にする
 const tabs = [
   { to: '/',          label: 'ホーム',     Icon: HomeIcon },
   { to: '/library',   label: 'ライブラリ', Icon: DiscIcon },
@@ -12,6 +12,8 @@ const tabs = [
 ]
 
 export default function BottomNav() {
+  const { pathname } = useLocation()
+  const inStock = pathname === '/stock' || pathname.startsWith('/stock/')
   return (
     <nav
       className="shrink-0 relative z-20 bg-[#2E2018] border-t border-[#3e3020] flex"
@@ -24,14 +26,18 @@ export default function BottomNav() {
           key={to}
           to={to}
           end={to === '/'}
-          className={({ isActive }) =>
+          className={({ isActive: routeActive }) => {
+            const isActive = routeActive || (to === '/library' && inStock)
+            return (
             // min-h-11 = 44px。高さを詰めてもタップ領域は 44px を下回らせない
             `relative flex-1 min-h-11 flex flex-col items-center justify-center gap-0.5 text-[10px] transition-colors ${
               isActive ? 'text-[#CE9C68]' : 'text-[#A8916F]'
-            }`
-          }
+            }`)
+          }}
         >
-          {({ isActive }) => (
+          {({ isActive: routeActive }) => {
+            const isActive = routeActive || (to === '/library' && inStock)
+            return (
             <>
               {/* 選択中の手がかりを色だけに頼らない（色覚の差で判別できない状態を避ける） */}
               {isActive && (
@@ -40,7 +46,8 @@ export default function BottomNav() {
               <Icon size={20} />
               <span className={isActive ? 'font-semibold' : undefined}>{label}</span>
             </>
-          )}
+            )
+          }}
         </NavLink>
       ))}
     </nav>

@@ -1,3 +1,4 @@
+import LibrarySwitch from '../components/library/LibrarySwitch'
 import { useState, useEffect, useMemo, useCallback } from 'react'
 import EmptyState from '../components/EmptyState'
 import { useNavigate, useLocation } from 'react-router-dom'
@@ -628,6 +629,9 @@ export default function LibraryPage() {
           ))}
         </div>
       </div>
+
+      {/* 記録｜ストック（2026-12-14 ストックをライブラリに組み込んだ） */}
+      <LibrarySwitch current="records" />
 
       {/* あの日の一杯（1年前の同日±3日に記録があるときだけ。ホームから移した） */}
       <OnThisDayCard />

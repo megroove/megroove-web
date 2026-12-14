@@ -2,7 +2,7 @@ import HomeTurntable from './HomeTurntable'
 import { deckTheme } from './deckTheme'
 import { loadSettings } from '../../db'
 import type { CrateRecord } from './crate'
-import { CafeIcon, CupIcon, GearIcon, PlayIcon, StockIcon } from '../icons'
+import { CafeIcon, CupIcon, GearIcon, PlayIcon } from '../icons'
 
 interface Props {
   greeting: string
@@ -28,8 +28,6 @@ interface Props {
   /** 飲んだ感想だけを残す（条件を聞かない手軽な入口） */
   onTaste: () => void
   onSettings: () => void
-  /** ストック（豆・器具・レシピ）。2026-12-14 に下タブから外し、ここ（歯車の左）から開く */
-  onStock: () => void
 }
 
 // ホームの主役。盤（ターンテーブル）を大きく置き、盤の下の「再生」を主CTA（コーラル）にする（2026-12-14 コンセプトの絞り込み）。
@@ -39,26 +37,15 @@ interface Props {
 // 「再生」で針を落として回し始めてから準備の画面へ（段階4。約1.5秒・タップで飛ばせる）。
 // 「淹れる」ボタンと「いつもの一杯」ピルは盤に吸収した（再生＝淹れる／すぐ記録＝いつもの一杯）。
 export default function HomeHero({
-  greeting, hasRecords, record, onOpenCrate, justSet = false, playing = false, ready = true, onPlay, onQuick, onStartBlank, onCafe, onTaste, onSettings, onStock,
+  greeting, hasRecords, record, onOpenCrate, justSet = false, playing = false, ready = true, onPlay, onQuick, onStartBlank, onCafe, onTaste, onSettings,
 }: Props) {
   // レコード台の見た目（設定で選ぶ。有料のもの・知らない値は既定で描く）
   const theme = deckTheme(loadSettings().deckTheme)
   return (
     <div className="flex flex-col gap-4">
-      {/* 挨拶＋ストック＋設定。アプリ名は盤のレーベルに印字してあるので、ここでは繰り返さない */}
-      <div className="flex items-center justify-between gap-2">
-        <p className="text-sm text-[#F7EFE6] min-w-0">{greeting}</p>
-        {/* ストック: 豆を買った日にすぐ開けるよう、文字つきで置く（アイコンだけだと何か分からない） */}
-        <button
-          type="button"
-          onClick={onStock}
-          className="min-h-11 flex items-center shrink-0 active:opacity-60"
-        >
-          <span className="flex items-center gap-1 rounded-full bg-[#2E2018] text-[#CE9C68] text-xs font-medium px-2.5 py-1.5">
-            <StockIcon size={15} />
-            ストック
-          </span>
-        </button>
+      {/* 挨拶＋設定。アプリ名は盤のレーベルに印字してあるので、ここでは繰り返さない */}
+      <div className="flex items-center justify-between gap-3">
+        <p className="text-sm text-[#F7EFE6]">{greeting}</p>
         <button
           type="button"
           onClick={onSettings}

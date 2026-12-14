@@ -60,7 +60,7 @@ export default function SettingsPage() {
 
       {/* メニュー */}
       <section className="flex flex-col gap-2">
-        {/* ストックは 2026-12-14 に下タブから外した（ホーム右上とここから開く） */}
+        {/* ストックの本来の場所はライブラリの「ストック」（2026-12-14）。設定からも探せるよう1行残す */}
         <button
           type="button"
           onClick={() => navigate('/stock')}

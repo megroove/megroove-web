@@ -501,7 +501,6 @@ export default function HomePage() {
         onCafe={cafeOn ? () => navigate('/cafe') : undefined}
         onTaste={() => setShowTastingSheet(true)}
         onSettings={() => navigate('/settings')}
-        onStock={() => navigate('/stock')}
       />
 
       {/* 針を落とす一杯（評価待ちがあるときだけ）。「また、あのカフェの一杯」はカフェ記録の「過去の記録から始める」に任せる */}
