@@ -215,11 +215,9 @@ export default function PassportPage() {
 
   return (
     <div className="flex flex-col flex-1 overflow-y-auto">
-      <div className="flex items-center gap-3 px-4 py-4 border-b border-[#2e2018]">
-        <button type="button" onClick={() => navigate(-1)} className="text-[#CE9C68] text-sm">
-          ← 戻る
-        </button>
-        <h2 className="text-lg font-semibold text-[#F7EFE6] flex-1">産地パスポート</h2>
+      {/* 下タブの1つ（2026-12-14 段階5）なので「戻る」は置かない。見出しはほかのタブと同じ大きさ */}
+      <div className="px-4 pt-5 pb-3 border-b border-[#2e2018]">
+        <h2 className="text-xl font-semibold text-[#F7EFE6]">産地パスポート</h2>
       </div>
 
       <div className="px-4 py-5 flex flex-col gap-6">

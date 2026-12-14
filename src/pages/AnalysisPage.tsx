@@ -23,10 +23,9 @@ import {
   generateInsight, rankBrews,
   calcMonthlyTrend, calcBestConditions, calcBeanStats, calcAgingWindow,
 } from '../components/analysis/stats'
-import { RankBadge, GlobeIcon, CupIcon, TrophyIcon, CafeIcon, DiscIcon } from '../components/icons'
+import { RankBadge, CupIcon, TrophyIcon, CafeIcon, DiscIcon } from '../components/icons'
 import TodayStats from '../components/home/TodayStats'
 import { calcBestDrink, calcTodaySummary, calcTopCafe, type TodaySummary } from '../components/analysis/highlights'
-import { calcPassport } from '../components/passport/passportStats'
 import { cafeCostAverage, homeCostAverage, type CostAverage } from '../components/analysis/brewCost'
 
 function isThisMonth(brew: Brew): boolean {
@@ -128,7 +127,7 @@ function RankingSection({
 type Scope = 'simple' | 'detailed' | 'detail'
 type SectionKey =
   | 'beanPref' | 'radar' | 'golden' | 'aging' | 'trend' | 'beanStats' | 'today'
-  | 'monthRank' | 'yearRank' | 'year' | 'repeats' | 'totals' | 'passport' | 'more' | 'links'
+  | 'monthRank' | 'yearRank' | 'year' | 'repeats' | 'totals' | 'more' | 'links'
 
 /** 「詳しい分析」に移すもの（シンプル表示では出さない） */
 const DETAIL_SECTIONS: SectionKey[] = ['radar', 'golden', 'aging', 'trend', 'beanStats', 'yearRank', 'repeats', 'totals']
@@ -136,7 +135,7 @@ const SCOPE_SECTIONS: Record<Scope, SectionKey[]> = {
   simple: ['beanPref', 'today', 'monthRank', 'more', 'links'],
   detailed: [
     'beanPref', 'radar', 'golden', 'aging', 'trend', 'beanStats', 'today',
-    'monthRank', 'yearRank', 'year', 'repeats', 'totals', 'passport',
+    'monthRank', 'yearRank', 'year', 'repeats', 'totals',
   ],
   detail: DETAIL_SECTIONS,
 }
@@ -218,7 +217,6 @@ function AnalysisView({ scope, onChangeMode }: { scope: Scope; onChangeMode?: (m
   // 集計（ベスト・パスポート・好み・杯数）には数えたまま
   const cafeOn = resolveCafeEnabled(loadSettings().cafeEnabled, visits.length)
   const topCafe = useMemo(() => (cafeOn ? calcTopCafe(visits) : null), [visits, cafeOn])
-  const passport = useMemo(() => calcPassport(brews, [...beanMap.values()], visits), [brews, beanMap, visits])
   // 豆の好み（星と豆の情報だけ。カッピング不要）
   const beanPref = useMemo(
     () => calcBeanPreference(brews, visits, [...beanMap.values()]),
@@ -598,35 +596,16 @@ function AnalysisView({ scope, onChangeMode }: { scope: Scope; onChangeMode?: (m
         </button>
       )}
 
-      {/* シンプル表示: 産地パスポートと Year in Coffee は小さな入口を横に並べる */}
-      {show('links') && (
-        <div className="grid grid-cols-2 gap-3">
-          <button
-            type="button"
-            onClick={() => navigate('/passport')}
-            className="bg-[#2E2018] rounded-xl px-3 py-3 min-h-11 flex items-center gap-2 active:opacity-80 text-left"
-          >
-            <span className="text-[#CE9C68] shrink-0"><GlobeIcon size={18} /></span>
-            <span className="min-w-0">
-              <span className="block text-sm text-[#F7EFE6]">産地パスポート</span>
-              {passport.visitedCount > 0 && (
-                <span className="block text-[11px] text-[#A8916F] tabular-nums">
-                  {passport.visitedCount} / {passport.totalCountries}か国
-                </span>
-              )}
-            </span>
-          </button>
-          {totals.cups > 0 && (
-            <button
-              type="button"
-              onClick={() => navigate('/year')}
-              className="bg-[#2E2018] rounded-xl px-3 py-3 min-h-11 flex items-center gap-2 active:opacity-80 text-left"
-            >
-              <span className="text-[#CE9C68] shrink-0"><DiscIcon size={18} /></span>
-              <span className="block text-sm text-[#F7EFE6]">Year in Coffee</span>
-            </button>
-          )}
-        </div>
+      {/* シンプル表示: Year in Coffee の小さな入口（産地パスポートは下タブに移した＝2026-12-14 段階5） */}
+      {show('links') && totals.cups > 0 && (
+        <button
+          type="button"
+          onClick={() => navigate('/year')}
+          className="bg-[#2E2018] rounded-xl px-3 py-3 min-h-11 flex items-center gap-2 active:opacity-80 text-left"
+        >
+          <span className="text-[#CE9C68] shrink-0"><DiscIcon size={18} /></span>
+          <span className="block text-sm text-[#F7EFE6]">Year in Coffee</span>
+        </button>
       )}
 
       {/* Year in Coffee への入口（記録がある年だけ） */}
@@ -719,37 +698,6 @@ function AnalysisView({ scope, onChangeMode }: { scope: Scope; onChangeMode?: (m
           </div>
         </section>
       )}
-
-      {/* 産地パスポートへ */}
-      {show('passport') && <button
-        type="button"
-        onClick={() => navigate('/passport')}
-        className="w-full bg-[#2E2018] rounded-xl p-4 flex items-center justify-between active:opacity-80"
-      >
-        <div className="flex items-center gap-3">
-          <span className="text-[#CE9C68]"><GlobeIcon size={24} /></span>
-          <div className="text-left">
-            <p className="text-[#F7EFE6] text-sm font-semibold">産地パスポート</p>
-            {passport.visitedCount > 0 ? (
-              // 進捗（ホームの1行から移した）。「あと少し」が目に入ることが狙い
-              <span className="mt-1 flex items-center gap-2">
-                <span className="w-24 h-1.5 rounded-full bg-[#1a0a05] overflow-hidden">
-                  <span
-                    className="block h-full rounded-full bg-[#993C1D]"
-                    style={{ width: `${(passport.visitedCount / passport.totalCountries) * 100}%` }}
-                  />
-                </span>
-                <span className="text-xs text-[#A8916F] tabular-nums">
-                  {passport.visitedCount} / {passport.totalCountries}か国
-                </span>
-              </span>
-            ) : (
-              <p className="text-xs text-[#A8916F] mt-0.5">記録した豆の産地を一覧で確認</p>
-            )}
-          </div>
-        </div>
-        <span className="text-[#A8916F] text-sm">→</span>
-      </button>}
 
       {/* 表示の切り替え（設定画面と同じもの）。末尾に静かに置く */}
       {onChangeMode && (

@@ -1,10 +1,12 @@
 import { NavLink } from 'react-router-dom'
-import { HomeIcon, DiscIcon, StockIcon, AnalysisIcon, CaffeineIcon } from './icons'
+import { HomeIcon, DiscIcon, GlobeIcon, AnalysisIcon, CaffeineIcon } from './icons'
 
+// 2026-12-14 コンセプトの絞り込み（段階5・ユーザー選択 B）: 主機能の産地パスポートを下タブへ。
+// ストックは下タブから外し、ホーム右上（歯車の左）と設定画面から開く
 const tabs = [
   { to: '/',          label: 'ホーム',     Icon: HomeIcon },
   { to: '/library',   label: 'ライブラリ', Icon: DiscIcon },
-  { to: '/stock',     label: 'ストック',   Icon: StockIcon },
+  { to: '/passport',  label: 'パスポート', Icon: GlobeIcon },
   { to: '/analysis',  label: '分析',       Icon: AnalysisIcon },
   { to: '/caffeine',  label: 'カフェイン', Icon: CaffeineIcon },
 ]

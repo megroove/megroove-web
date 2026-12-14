@@ -60,6 +60,18 @@ export default function SettingsPage() {
 
       {/* メニュー */}
       <section className="flex flex-col gap-2">
+        {/* ストックは 2026-12-14 に下タブから外した（ホーム右上とここから開く） */}
+        <button
+          type="button"
+          onClick={() => navigate('/stock')}
+          className="w-full bg-[#2E2018] rounded-xl px-4 py-4 flex items-center justify-between active:opacity-80"
+        >
+          <div className="text-left">
+            <p className="text-sm text-[#F7EFE6]">ストック</p>
+            <p className="text-xs text-[#A8916F] mt-0.5">豆・器具・レシピの管理</p>
+          </div>
+          <span className="text-[#A8916F] text-sm ml-3">→</span>
+        </button>
         <button
           type="button"
           onClick={() => navigate('/settings/brew-layout')}
