@@ -28,7 +28,8 @@ interface Props {
   onSettings: () => void
 }
 
-// ホームの主役。盤（ターンテーブル）を大きく置き、「飲んだ感想を残す」を主CTAにする。
+// ホームの主役。盤（ターンテーブル）を大きく置き、盤の下の「再生」を主CTA（コーラル）にする（2026-12-14 コンセプトの絞り込み）。
+// 「感想だけ残す」とカフェは一段下の副ボタン。
 // 盤は**レコード箱の入口**（2026-12 段階3）: タップで箱を開き、選んだレコードを盤に乗せて「再生」か「すぐ記録」。
 // 開いた時点で「前回と同じ」が乗っている（§2 前回値で埋まっている）。ふだんは針を上げて置いておき、
 // 「再生」で針を落として回し始めてから準備の画面へ（段階4。約1.5秒・タップで飛ばせる）。
@@ -77,7 +78,7 @@ export default function HomeHero({
             <button
               type="button"
               onClick={onPlay}
-              className="bg-[#4a3828] text-[#F7EFE6] rounded-2xl py-3 min-h-11 flex flex-col items-center justify-center gap-0.5 active:opacity-80"
+              className="bg-[#993C1D] text-[#F7EFE6] rounded-2xl py-3 min-h-11 flex flex-col items-center justify-center gap-0.5 active:opacity-80"
             >
               <span className="flex items-center gap-1.5">
                 <PlayIcon size={15} />
@@ -98,7 +99,7 @@ export default function HomeHero({
           <button
             type="button"
             onClick={onStartBlank}
-            className="w-full bg-[#4a3828] text-[#F7EFE6] rounded-2xl py-3 min-h-11 flex items-center justify-center gap-1.5 active:opacity-80"
+            className="w-full bg-[#993C1D] text-[#F7EFE6] rounded-2xl py-3 min-h-11 flex items-center justify-center gap-1.5 active:opacity-80"
           >
             <PlayIcon size={15} />
             <span className="text-sm font-semibold">淹れて記録する</span>
@@ -106,29 +107,34 @@ export default function HomeHero({
         )}
       </div>
 
-      {/* 主CTA＝飲んだ感想を残す（2026-12 ホームの整理）。気軽に飲む人がいちばん多く押す入口 */}
-      <button
-        type="button"
-        onClick={onTaste}
-        className="w-full bg-[#993C1D] text-[#F7EFE6] rounded-2xl py-4 flex flex-col items-center justify-center gap-1 active:opacity-80"
-      >
-        <span className="flex items-center gap-2">
-          <CupIcon size={18} />
-          <span className="text-base font-semibold">
-            {hasRecords ? '飲んだ感想を残す' : '最初の一杯の感想を残す'}
+      {/* 副の入口（2026-12-14 コンセプトの絞り込み）: 感想だけ（条件を持たない記録）とカフェ（サブ機能・オンのときだけ）。
+          主の入口は盤の「再生」「すぐ記録」。感想は逃げ道として残すので、押しやすい大きさは保つ */}
+      <div className={`grid gap-3 ${onCafe ? 'grid-cols-2' : 'grid-cols-1'}`}>
+        <button
+          type="button"
+          onClick={onTaste}
+          className="bg-[#2E2018] text-[#CE9C68] rounded-2xl min-h-11 py-2.5 flex flex-col items-center justify-center gap-0.5 active:opacity-80"
+        >
+          <span className="flex items-center gap-1.5">
+            <CupIcon size={16} />
+            <span className="text-sm font-semibold">感想だけ残す</span>
           </span>
-        </span>
-        <span className="text-[11px] text-[#F7EFE6]/75">星と味だけ、すぐに</span>
-      </button>
-
-      {onCafe && <button
-        type="button"
-        onClick={onCafe}
-        className="w-full bg-[#2E2018] text-[#CE9C68] rounded-2xl min-h-11 py-2.5 flex items-center justify-center gap-1.5 active:opacity-80"
-      >
-        <CafeIcon size={16} />
-        <span className="text-sm font-semibold">カフェの一杯を記録</span>
-      </button>}
+          <span className="text-[11px] text-[#A8916F]">星と味だけ</span>
+        </button>
+        {onCafe && (
+          <button
+            type="button"
+            onClick={onCafe}
+            className="bg-[#2E2018] text-[#CE9C68] rounded-2xl min-h-11 py-2.5 flex flex-col items-center justify-center gap-0.5 active:opacity-80"
+          >
+            <span className="flex items-center gap-1.5">
+              <CafeIcon size={16} />
+              <span className="text-sm font-semibold">カフェの一杯</span>
+            </span>
+            <span className="text-[11px] text-[#A8916F]">お店で飲んだ</span>
+          </button>
+        )}
+      </div>
     </div>
   )
 }
