@@ -654,6 +654,11 @@ export interface AppSettings {
    * 隠すのは入口と一覧だけで、データ・集計（スタンプ・カフェイン・杯数）は変わらない。判定は resolveCafeEnabled() を通す
    */
   cafeEnabled?: boolean
+  /**
+   * ホームのレコード台の見た目（components/home/deckTheme.ts の id）。未設定＝既定。
+   * 読むときは必ず deckTheme() を通す（知らない値・まだ選べない有料のものは既定で描く）
+   */
+  deckTheme?: string
 }
 
 /** 保存された値をカフェ記録の設定に寄せる。true/false 以外は未設定（自動） */
@@ -693,6 +698,7 @@ export function loadSettings(): AppSettings {
         vinylColor: toVinylColorId(merged.vinylColor),
         viewMode: toViewMode(merged.viewMode),
         cafeEnabled: toCafeSetting(merged.cafeEnabled),
+        deckTheme: typeof merged.deckTheme === 'string' ? merged.deckTheme : undefined,
       }
     }
   } catch { /* ignore */ }

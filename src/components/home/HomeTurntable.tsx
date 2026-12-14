@@ -1,5 +1,6 @@
 import { useId } from 'react'
-import { deckTheme, type DeckTheme } from './deckTheme'
+import { deckTheme, METALS, PLATES, type DeckTheme } from './deckTheme'
+import DeckPlinth from './DeckPlinth'
 
 // ホームの主役となるターンテーブル。
 // 抽出中画面の `Turntable` とは役割が違う（あちらは計測中に回る実用UI、こちらは静止した「置かれた盤」）ため、
@@ -104,23 +105,27 @@ export default function HomeTurntable({
   const blurId = `${id}-blur`
   const shadowId = `${id}-shadow`
   const photo = label?.photoUrl
-  const t = theme
+  // 金属（プラッター・アーム・重り）と銘板はテーマが選ぶ。盤とレーベルはテーマに関係なく固定（§9）
+  const t = METALS[theme.metal]
+  const plate = PLATES[theme.plate]
 
   const Frame = onTap ? 'button' : 'div'
   return (
     <Frame
       {...(onTap ? { type: 'button' as const, onClick: onTap, 'aria-label': tapLabel } : {})}
-      className={`block w-full text-left rounded-3xl px-3 pt-3 pb-2 border ${onTap ? 'active:opacity-90' : ''}`}
-      style={{ background: t.plinth, borderColor: t.plinthBorder }}
+      className={`relative overflow-hidden block w-full text-left rounded-3xl px-3 pt-3 pb-2.5 border ${onTap ? 'active:opacity-90' : ''}`}
+      style={{ borderColor: theme.border }}
     >
+      {/* 台の面（素材）。盤とは別の層＝盤が回っても描き直さない */}
+      <DeckPlinth spec={theme.plinth} />
       {/* data-disc-*: 盤の中心の位置（枠に対する割合）。「再生」の締めで、ここから盤の中へ入る */}
-      <svg viewBox={`0 ${VB_Y} 360 ${VB_H}`} className="w-full block" style={READY_STYLE(ready)} aria-hidden
+      <svg viewBox={`0 ${VB_Y} 360 ${VB_H}`} className="relative w-full block" style={READY_STYLE(ready)} aria-hidden
         data-disc-x={DISC_CX / 360} data-disc-y={(DISC_CY - VB_Y) / VB_H}>
         <defs>
           {/* 盤の奥から差す淡い光。世界観の落ち着きを崩さない程度に弱く */}
           <radialGradient id={glowId} cx="50%" cy="50%" r="50%">
-            <stop offset="0%" stopColor={t.glow} stopOpacity="0.22" />
-            <stop offset="100%" stopColor={t.glow} stopOpacity="0" />
+            <stop offset="0%" stopColor={theme.glow.color} stopOpacity={theme.glow.opacity} />
+            <stop offset="100%" stopColor={theme.glow.color} stopOpacity="0" />
           </radialGradient>
           {/* 盤面。真っ黒ではなく、わずかに温かみのある黒。左上から光が来る */}
           <radialGradient id={discId} cx="40%" cy="32%" r="75%">
@@ -168,7 +173,7 @@ export default function HomeTurntable({
         {/* プラッター（盤を載せる金属の台）と縁の目盛り。盤より一回り大きく、盤を乗せ替えても動かない */}
         <circle cx={DISC_CX} cy={DISC_CY} r={DISC_R + 6} fill={`url(#${platterId})`} />
         {STROBE_DOTS.map((d, i) => (
-          <rect key={i} x={d.x - 0.7} y={d.y - 1.2} width="1.4" height="2.4" fill={t.platterDot} opacity="0.55"
+          <rect key={i} x={d.x - 0.7} y={d.y - 1.2} width="1.4" height="2.4" fill={t.dot} opacity="0.55"
             transform={`rotate(${d.deg} ${d.x} ${d.y})`} />
         ))}
 
@@ -289,7 +294,26 @@ export default function HomeTurntable({
         </g>
       </svg>
 
-      {caption && <div className="text-xs mt-0.5 px-1" style={{ ...READY_STYLE(ready), color: t.caption }}>{caption}</div>}
+      {/* 銘板（実物の型番プレートのような薄い板）。不透明なので台の模様に関係なく読める（4.5:1 はテストで固定） */}
+      {caption && (
+        <div
+          className="relative text-xs mt-0.5 py-1.5 px-4 rounded-lg"
+          style={{
+            ...READY_STYLE(ready),
+            color: plate.text,
+            background: `linear-gradient(180deg, ${plate.top} 0%, ${plate.bottom} 100%)`,
+            boxShadow: `0 1px 2px rgba(0,0,0,0.45), inset 0 1px 0 ${plate.edge}`,
+            ['--plate-accent' as string]: plate.accent,
+          }}
+        >
+          {/* ねじ（左右） */}
+          {[6, null].map((left, i) => (
+            <span key={i} aria-hidden className="absolute top-1/2 -mt-0.5 w-1 h-1 rounded-full"
+              style={{ ...(left !== null ? { left } : { right: 6 }), background: `radial-gradient(circle at 35% 35%, #fff 0%, ${plate.screw} 60%)` }} />
+          ))}
+          {caption}
+        </div>
+      )}
     </Frame>
   )
 }

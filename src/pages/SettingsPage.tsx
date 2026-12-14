@@ -4,6 +4,8 @@ import DataTab from '../components/stock/DataTab'
 import type { VinylColorId, ViewMode } from '../db'
 import { loadSettings, saveSettings } from '../db'
 import VinylPicker from '../components/brew/VinylPicker'
+import DeckThemePicker from '../components/home/DeckThemePicker'
+import { deckTheme, type DeckThemeId } from '../components/home/deckTheme'
 import { MoonIcon, CafeIcon } from '../components/icons'
 import { useCafeEnabled } from '../components/useCafeEnabled'
 import { MONETIZATION } from '../components/monetization'
@@ -21,6 +23,13 @@ export default function SettingsPage() {
   const pickViewMode = (m: ViewMode) => {
     saveSettings({ ...loadSettings(), viewMode: m })
     setViewMode(m)
+  }
+
+  // レコード台（ホームの盤の台）。読むときは deckTheme() を通す＝有料・知らない値は既定
+  const [deck, setDeck] = useState<DeckThemeId>(() => deckTheme(loadSettings().deckTheme).id)
+  const pickDeck = (id: DeckThemeId) => {
+    saveSettings({ ...loadSettings(), deckTheme: id })
+    setDeck(id)
   }
 
   const pickVinyl = (id: VinylColorId) => {
@@ -112,6 +121,17 @@ export default function SettingsPage() {
             </p>
           </div>
           <VinylPicker value={vinylColor} onChange={pickVinyl} />
+        </div>
+
+        {/* レコード台（ホームの盤を置いている台の素材） */}
+        <div className="w-full bg-[#2E2018] rounded-xl px-4 py-4 flex flex-col gap-3">
+          <div>
+            <p className="text-sm text-[#F7EFE6]">レコード台</p>
+            <p className="text-xs text-[#A8916F] mt-0.5 leading-relaxed">
+              ホームの盤を置いている台の素材です。
+            </p>
+          </div>
+          <DeckThemePicker value={deck} onChange={pickDeck} />
         </div>
 
         <div className="w-full bg-[#2E2018] rounded-xl px-4 py-4 flex items-center justify-between">
