@@ -10,8 +10,7 @@ import { calcPassport, listBeansMissingOrigin } from '../components/passport/pas
 import { recordsByCountry, type MapRecord } from '../components/passport/mapRecords'
 import CountrySheet from '../components/passport/CountrySheet'
 import { WORLD_ASPECT } from '../components/passport/mapGeometry'
-import { jacketColor } from '../components/library/jacketColor'
-import { stampGlyph } from '../components/passport/flag'
+import CountryJacket from '../components/passport/CountryJacket'
 import { RARITY_STYLE, rarityOf } from '../components/passport/rarity'
 import OriginInput from '../components/OriginInput'
 import EmptyState from '../components/EmptyState'
@@ -32,59 +31,34 @@ function loadView(): PassportView {
   try { return localStorage.getItem(VIEW_KEY) === 'map' ? 'map' : 'stamps' } catch { return 'stamps' }
 }
 
-// 押されたスタンプ。国旗（ハワイは州花のハイビスカス）を出し、描けない環境では頭文字に退避する（flag.ts 参照）。
-// 地色は産地ごとに変わり（棚のジャケットと同じ導き方）、縁は稀少度の金属色になる。
-//
-// ブレンドでしか出会っていない国は「半分押された判子」にする。薄まりではなく
-// 「いつかシングルで味わってスタンプを完成させる」という次の目標にするため。
+// 押されたスタンプ＝7インチ盤のジャケット（2026-12-14 ユーザー選択 案B。CountryJacket）。
+// シングルで味わった国はジャケットが完成し、ブレンドでしか出会っていない国は盤だけ（スリーブは破線）。
+// ブレンドを薄まりではなく「いつかシングルで味わってジャケットを揃える」次の目標にするため。
+// 稀少度は箔の金属と枠の形で見せ、階級名は必ず文字でも出す（§9）
 function Stamp({ stamp }: { stamp: PassportStamp }) {
-  const color = jacketColor(stamp.country)
-  const glyph = stampGlyph(stamp.country)
   const rank = RARITY_STYLE[stamp.rarity]
   return (
-    <div className="bg-[#2E2018] rounded-xl p-2.5 flex flex-col items-center gap-1.5">
-      <div
-        className="w-14 h-14 rounded-full flex items-center justify-center border-2"
-        style={{
-          background: color.bg,
-          borderColor: rank.color,
-          // 完成したスタンプだけが金属の装飾（ゴールドの輝き・プラチナの二重リング）をまとう
-          boxShadow: stamp.single ? rank.shadow : undefined,
-          borderStyle: stamp.single ? 'solid' : 'dashed',
-          opacity: stamp.single ? 1 : 0.6,
-        }}
-      >
-        {glyph ? (
-          // 国名はすぐ下に出ているので、読み上げでは絵柄を飛ばす
-          <span className="text-[26px] leading-none" aria-hidden="true">{glyph}</span>
-        ) : (
-          <span className="text-lg font-bold" style={{ color: color.text }}>
-            {stamp.country.slice(0, 2)}
-          </span>
-        )}
-      </div>
-      <p className="text-[11px] text-[#F7EFE6] font-semibold text-center leading-tight line-clamp-2">
-        {stamp.country}
-      </p>
-      <p className="text-[10px] text-[#A8916F]">
+    <div className="flex flex-col gap-1 min-w-0">
+      <CountryJacket country={stamp.country} rarity={stamp.rarity} state={stamp.single ? 'single' : 'blend'} />
+      <p className="text-[12px] text-[#F7EFE6] font-semibold leading-tight line-clamp-2 mt-0.5">{stamp.country}</p>
+      <p className="text-[10px] text-[#A8916F] leading-tight">
+        {!stamp.single && <span className="text-[#CE9C68]">ブレンド · </span>}
         {stamp.count}杯{stamp.avgRating != null && <> · ★{stamp.avgRating}</>}
       </p>
-      {!stamp.single && (
-        <p className="text-[10px] text-[#CE9C68] -mt-1">ブレンド</p>
-      )}
+      <p className="text-[10px] font-semibold leading-tight" style={{ color: rank.color }}>{rank.label}</p>
     </div>
   )
 }
 
-// まだ押されていない枠。押しつけがましくならないよう静かな破線だが、
-// **稀少度の色だけは乗せる**（どの当たりが残っているかが見えるほうが追いかけたくなる）
+// まだ出会っていない国。空のスリーブに国の形を破線で。押しつけがましくならないよう静かにしつつ、
+// **稀少度の名前は出す**（どの当たりが残っているかが見えるほうが追いかけたくなる）
 function EmptySlot({ country }: { country: string }) {
   const rarity = rarityOf(country)
-  const ring = rarity ? RARITY_STYLE[rarity].color + '66' : '#3e3020'
   return (
-    <div className="rounded-xl p-2.5 flex flex-col items-center gap-1.5 opacity-70">
-      <div className="w-14 h-14 rounded-full border-2 border-dashed" style={{ borderColor: ring }} />
-      <p className="text-[11px] text-[#A8916F] text-center leading-tight line-clamp-2">{country}</p>
+    <div className="flex flex-col gap-1 min-w-0 opacity-80">
+      {rarity && <CountryJacket country={country} rarity={rarity} state="none" />}
+      <p className="text-[12px] text-[#A8916F] leading-tight line-clamp-2 mt-0.5">{country}</p>
+      {rarity && <p className="text-[10px] font-semibold leading-tight" style={{ color: RARITY_STYLE[rarity].color }}>{RARITY_STYLE[rarity].label}</p>}
     </div>
   )
 }
@@ -128,7 +102,7 @@ function ContinentSection({ progress }: { progress: ContinentProgress }) {
       </div>
 
       {progress.stamps.length > 0 && (
-        <div className="grid grid-cols-4 gap-2">
+        <div className="grid grid-cols-3 gap-x-3 gap-y-4">
           {progress.stamps.map(s => <Stamp key={s.country} stamp={s} />)}
         </div>
       )}
@@ -144,7 +118,7 @@ function ContinentSection({ progress }: { progress: ContinentProgress }) {
             {showUnvisited ? '▲ 閉じる' : `▽ まだ出会っていない ${progress.unvisited.length} か国`}
           </button>
           {showUnvisited && (
-            <div className="grid grid-cols-4 gap-2">
+            <div className="grid grid-cols-3 gap-x-3 gap-y-4">
               {progress.unvisited.map(c => <EmptySlot key={c} country={c} />)}
             </div>
           )}

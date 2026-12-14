@@ -18,6 +18,8 @@ export interface RarityStyle {
   color: string
   /** スタンプの縁に足す装飾。色以外の手がかり。無印は undefined */
   shadow?: string
+  /** ジャケットの箔押し（国の形・英字の国名）に使う金属のグラデーション [光・地・影] */
+  metal: [string, string, string]
 }
 
 export const RARITY_STYLE: Record<Rarity, RarityStyle> = {
@@ -25,17 +27,20 @@ export const RARITY_STYLE: Record<Rarity, RarityStyle> = {
     label: 'ブロンズ',
     hint: '量販店でも見かける',
     color: '#C8864F', // 5.08:1
+    metal: ['#f0c79a', '#C8864F', '#7a4a24'],
   },
   silver: {
     label: 'シルバー',
     hint: '専門店なら並んでいる',
     color: '#C8CDD2', // 9.56:1
+    metal: ['#ffffff', '#C8CDD2', '#7c8389'],
   },
   gold: {
     label: 'ゴールド',
     hint: '扱う店を探したい',
     color: '#E3B341', // 7.86:1
     shadow: '0 0 10px -2px #E3B341',
+    metal: ['#fff2c4', '#E3B341', '#8a6623'],
   },
   platinum: {
     label: 'プラチナ',
@@ -43,6 +48,7 @@ export const RARITY_STYLE: Record<Rarity, RarityStyle> = {
     color: '#D5E3EC', // 11.7:1
     // 二重リング。シルバーと色が近いぶん、形で確実に見分けられるようにする
     shadow: '0 0 0 2px #2E2018, 0 0 0 4px #D5E3EC',
+    metal: ['#ffffff', '#D5E3EC', '#8fa3b0'],
   },
 }
 
