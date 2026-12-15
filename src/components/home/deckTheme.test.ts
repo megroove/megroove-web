@@ -6,16 +6,16 @@ describe('レコード台のテーマ', () => {
   it('知らない値・欠けた値は既定のテーマで描く', () => {
     expect(deckTheme(undefined).id).toBe(DEFAULT_DECK_THEME)
     expect(deckTheme('no-such-theme').id).toBe(DEFAULT_DECK_THEME)
-    expect(deckTheme('walnut').id).toBe('walnut')
+    expect(deckTheme('walnut', ['walnut']).id).toBe('walnut')
   })
 
-  it('有料のテーマは購入の仕組みができるまで選べず、保存されていても既定で描く', () => {
-    const pro = DECK_THEMES.find(t => t.tier === 'pro')!
-    expect(isDeckThemeAvailable(pro)).toBe(false)
-    expect(deckTheme(pro.id).id).toBe(DEFAULT_DECK_THEME)
+  it('集める台は手に入れるまで選べず、保存されていても既定で描く', () => {
+    const c = DECK_THEMES.find(t => t.tier === 'collect')!
+    expect(isDeckThemeAvailable(c)).toBe(false)
+    expect(deckTheme(c.id).id).toBe(DEFAULT_DECK_THEME)
   })
 
-  it('既定のテーマは無料', () => {
+  it('既定のテーマは誰でも使える', () => {
     expect(isDeckThemeAvailable(deckTheme(DEFAULT_DECK_THEME))).toBe(true)
   })
 
@@ -33,8 +33,8 @@ describe('レコード台のテーマ', () => {
   })
 })
 
-describe('パスポートで完成させた有料の台', () => {
-  it('完成した台だけ選べ、ほかの有料は既定のまま', () => {
+describe('手に入れた台', () => {
+  it('手に入れた台だけ選べ、ほかは既定のまま', () => {
     const oak = DECK_THEMES.find(t => t.id === 'oak')!
     expect(isDeckThemeAvailable(oak, ['oak'])).toBe(true)
     expect(deckTheme('oak', ['oak']).id).toBe('oak')

@@ -1,7 +1,10 @@
 import { useState, type ReactNode } from 'react'
 import RecordDisk from './brew/RecordDisk'
 import VinylGloss from './brew/VinylGloss'
-import { loadSettings } from '../db'
+import { loadSettings, saveSettings } from '../db'
+import { Swatch } from './home/DeckThemePicker'
+import { DECK_THEMES, type DeckThemeId } from './home/deckTheme'
+import { COLLECT_DECKS, chooseStarter, loadDeckBuild, saveDeckBuild } from './home/deckBuild'
 import { CupIcon, CafeIcon, AnalysisIcon, DownloadIcon, GlobeIcon, CaffeineIcon } from './icons'
 
 const ONBOARDING_KEY = 'megroove-onboarded'
@@ -14,7 +17,7 @@ function markOnboarded() {
   localStorage.setItem(ONBOARDING_KEY, '1')
 }
 
-const ALL_STEPS: { visual: ReactNode; title: string; body: string; cafeOnly?: boolean }[] = [
+const ALL_STEPS: { visual: ReactNode; title: string; body: string; cafeOnly?: boolean; starter?: boolean }[] = [
   {
     visual: <span className="relative block"><RecordDisk size={88} /><VinylGloss size={88} /></span>,
     title: 'Megroove へようこそ',
@@ -35,8 +38,8 @@ const ALL_STEPS: { visual: ReactNode; title: string; body: string; cafeOnly?: bo
   },
   {
     visual: <span className="text-[#CE9C68]"><GlobeIcon size={64} strokeWidth={1.4} /></span>,
-    title: '豆を巡って、スタンプを集める',
-    body: '飲んだ産地の国に、国旗のスタンプが押されていきます。コーヒーを生産する43か国を、世界地図でも。下のタブの「パスポート」から開けます。',
+    title: '豆を巡って、ジャケットを集める',
+    body: '飲んだ産地の国が、国の形を箔押ししたジャケットになって並んでいきます。シングルで味わった国ではレコード台の部品が届き、3つそろうと新しい台が組み上がります。下のタブの「パスポート」から。',
   },
   {
     visual: <span className="text-[#CE9C68]"><CaffeineIcon size={64} strokeWidth={1.4} /></span>,
@@ -54,13 +57,27 @@ const ALL_STEPS: { visual: ReactNode; title: string; body: string; cafeOnly?: bo
     title: '記録はこの端末の中だけに',
     body: 'Megroove はサーバーを持たず、記録はこの端末のブラウザ内にだけ保存されます。設定の「データ管理」から、いつでもJSONファイルにバックアップできます。',
   },
+  {
+    // 最後に最初のレコード台を選ぶ（2026-12-15 ユーザー決定）。中身は下で描く（選べる見本の列）
+    visual: null,
+    title: '最初のレコード台を選ぶ',
+    body: 'ホームの盤を置く台を、好きなものから1つ選べます。ほかの台はパスポートで集められます。あとで設定から選んでも大丈夫です。',
+    starter: true,
+  },
 ]
 
 export default function OnboardingTour({ onDone }: { onDone: () => void }) {
   const [step, setStep] = useState(0)
-  const [steps] = useState(() => ALL_STEPS.filter(s => !s.cafeOnly || loadSettings().cafeEnabled === true))
+  // 最初の1台をもう持っている人（バックアップを読み込んだ等）には、選ぶページを出さない
+  const [steps] = useState(() => ALL_STEPS.filter(s =>
+    (!s.cafeOnly || loadSettings().cafeEnabled === true) && (!s.starter || !loadDeckBuild().starter)))
+  const [starter, setStarter] = useState<DeckThemeId | null>(null)
 
   const finish = () => {
+    if (starter) {
+      saveDeckBuild(chooseStarter(loadDeckBuild(), starter))
+      saveSettings({ ...loadSettings(), deckTheme: starter })
+    }
     markOnboarded()
     onDone()
   }
@@ -93,9 +110,23 @@ export default function OnboardingTour({ onDone }: { onDone: () => void }) {
 
         {/* コンテンツ */}
         <div className="flex flex-col items-center px-6 pt-4 pb-6 gap-6 text-center min-h-[280px] justify-center">
-          <div className="flex items-center justify-center h-24">
-            {current.visual}
-          </div>
+          {current.starter ? (
+            // 見本を横に並べて選ぶ（カードの高さを変えないよう、14台は横にスクロール）
+            <div className="w-[calc(100%+3rem)] -mx-6 overflow-x-auto">
+              <div className="flex gap-3 px-6 pb-1">
+                {COLLECT_DECKS.map(t => (
+                  <div key={t.id} className="w-24 shrink-0">
+                    <Swatch theme={t} available selected={t.id === starter}
+                      onPick={() => setStarter(s => (s === t.id ? null : t.id))} />
+                  </div>
+                ))}
+              </div>
+            </div>
+          ) : (
+            <div className="flex items-center justify-center h-24">
+              {current.visual}
+            </div>
+          )}
           <div className="flex flex-col gap-3">
             <h2 className="text-[#F7EFE6] text-lg font-semibold leading-snug">
               {current.title}
@@ -128,7 +159,9 @@ export default function OnboardingTour({ onDone }: { onDone: () => void }) {
             onClick={next}
             className="w-full py-3.5 rounded-xl bg-[#993C1D] text-[#F7EFE6] font-semibold text-sm active:opacity-80"
           >
-            {isLast ? 'さっそく始める' : '次へ'}
+            {!isLast ? '次へ'
+              : current.starter && starter ? `「${DECK_THEMES.find(t => t.id === starter)?.name}」で始める`
+              : current.starter ? 'あとで選ぶ' : 'さっそく始める'}
           </button>
         </div>
       </div>

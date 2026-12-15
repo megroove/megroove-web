@@ -26,7 +26,7 @@ import SaveAnimation from '../components/brew/SaveAnimation'
 import ExtractionTimeInput from '../components/brew/ExtractionTimeInput'
 import RecordDisk from '../components/brew/RecordDisk'
 import { calcPassport, newCountriesFor } from '../components/passport/passportStats'
-import { arrivedPart, loadDeckBuild, saveDeckBuild, settleBuild } from '../components/home/deckBuild'
+import { arrivedPart, earnedParts, loadDeckBuild, saveDeckBuild, settleBuild } from '../components/home/deckBuild'
 import { DECK_THEMES } from '../components/home/deckTheme'
 import BrewingOverlay from '../components/brew/BrewingOverlay'
 import { useToast } from '../components/Toast'
@@ -457,8 +457,8 @@ export default function BrewPage() {
       }
       // 部品（シングルで味わった国の数）が増えたか。今の一杯を足した前後で数える（ブレンドだけの国がシングルになった場合も届く）
       {
-        const before = calcPassport(allBrews, allBeansNow, allVisits).singleCount
-        const after = calcPassport([...allBrews, brew], allBeansNow, allVisits).singleCount
+        const before = earnedParts(calcPassport(allBrews, allBeansNow, allVisits).stamps)
+        const after = earnedParts(calcPassport([...allBrews, brew], allBeansNow, allVisits).stamps)
         const build = loadDeckBuild()
         const part = arrivedPart(build, before, after)
         const { build: settled, completed } = settleBuild(build, after)

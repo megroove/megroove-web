@@ -6,7 +6,7 @@ import { loadSettings, saveSettings } from '../db'
 import VinylPicker from '../components/brew/VinylPicker'
 import DeckThemePicker from '../components/home/DeckThemePicker'
 import { deckTheme, type DeckThemeId } from '../components/home/deckTheme'
-import { unlockedDecks } from '../components/home/deckBuild'
+import { chooseStarter, loadDeckBuild, ownedDecks, saveDeckBuild, type DeckBuild } from '../components/home/deckBuild'
 import { MoonIcon, CafeIcon } from '../components/icons'
 import { useCafeEnabled } from '../components/useCafeEnabled'
 import { MONETIZATION } from '../components/monetization'
@@ -26,8 +26,16 @@ export default function SettingsPage() {
     setViewMode(m)
   }
 
-  // レコード台（ホームの盤の台）。読むときは deckTheme() を通す＝有料・知らない値は既定
-  const [deck, setDeck] = useState<DeckThemeId>(() => deckTheme(loadSettings().deckTheme, unlockedDecks()).id)
+  // レコード台（ホームの盤の台）。読むときは deckTheme() を通す＝手に入れていない・知らない値は既定
+  const [deckBuild, setDeckBuild] = useState<DeckBuild>(loadDeckBuild)
+  const [deck, setDeck] = useState<DeckThemeId>(() => deckTheme(loadSettings().deckTheme, ownedDecks(loadDeckBuild())).id)
+  // 最初の1台を決めたら、そのままホームの台にする（選んだ楽しさをすぐ見せる）
+  const pickStarter = (id: DeckThemeId) => {
+    const next = chooseStarter(deckBuild, id)
+    saveDeckBuild(next)
+    setDeckBuild(next)
+    pickDeck(id)
+  }
   const pickDeck = (id: DeckThemeId) => {
     saveSettings({ ...loadSettings(), deckTheme: id })
     setDeck(id)
@@ -144,7 +152,7 @@ export default function SettingsPage() {
               ホームの盤を置いている台の素材です。
             </p>
           </div>
-          <DeckThemePicker value={deck} onChange={pickDeck} unlocked={unlockedDecks()} />
+          <DeckThemePicker value={deck} onChange={pickDeck} build={deckBuild} onChooseStarter={pickStarter} />
         </div>
 
         <div className="w-full bg-[#2E2018] rounded-xl px-4 py-4 flex items-center justify-between">

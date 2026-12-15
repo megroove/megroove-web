@@ -1,6 +1,8 @@
 // ホームのターンテーブルの「台」（レコード台）の見た目＝素材・金属・銘板。
-// 2026-12-14: 15種類。木目3・金属4・その他。少数（free）は無料、残り（pro）は有料の予定。
-// **購入の仕組みはまだ無い**ので、pro は設定に見本として並べ「有料（準備中）」で選べない（ユーザー選択 A 案）。
+// 2026-12-14: 15種類。木目3・金属4・その他。
+// 2026-12-15（ユーザー決定）: **有料はやめ、全部パスポートで集める**。クラシック（fixed）は誰でも使え、
+// 残り14（collect）は「最初に好きな1台」を選べるほかは、パスポートの部品で組み立てて手に入れる（deckBuild.ts）。
+// 今後足す新しい台は、ミッションか有料のどちらかで手に入れる予定（その tier はそのときに足す）。
 // HomeTurntable と設定の見本は色を直に持たず、必ずここから描く（新しい素材は配列に足すだけで描ける）。
 // 盤（レコード）とレーベルの色はテーマに含めない＝§9 の固定（黒い盤・コーラルのレーベル）を守る。
 // 台の模様は SVG のノイズで描く（画像なし・外部送信なし）。描き方は DeckPlinth.tsx。
@@ -10,7 +12,8 @@ export type DeckThemeId =
   | 'steel' | 'aluminum' | 'brass' | 'gunmetal'
   | 'piano' | 'marble' | 'terrazzo' | 'concrete' | 'leather' | 'carbon' | 'cork'
 
-export type DeckTier = 'free' | 'pro'
+/** fixed＝誰でも使える／collect＝最初の1台かパスポートの部品で手に入れる */
+export type DeckTier = 'fixed' | 'collect'
 
 /** 台の素材の設計図。kind ごとに DeckPlinth が描く */
 export type PlinthSpec =
@@ -109,37 +112,37 @@ export interface DeckTheme {
 const WARM_GLOW = { color: '#8a5a34', opacity: 0.22 }
 const NO_GLOW = { color: '#000000', opacity: 0 }
 
-// 並び順＝選ぶ画面の並び。無料を先に置く
+// 並び順＝選ぶ画面の並び。誰でも使えるクラシックを先に置く
 export const DECK_THEMES: DeckTheme[] = [
-  { id: 'classic', name: 'クラシック', group: '定番', tier: 'free', plinth: { kind: 'classic' }, metal: 'silver', plate: 'dark', border: 'rgba(58,42,30,0.6)', glow: WARM_GLOW },
-  { id: 'walnut', name: 'ウォルナット', group: '木目', tier: 'free',
+  { id: 'classic', name: 'クラシック', group: '定番', tier: 'fixed', plinth: { kind: 'classic' }, metal: 'silver', plate: 'dark', border: 'rgba(58,42,30,0.6)', glow: WARM_GLOW },
+  { id: 'walnut', name: 'ウォルナット', group: '木目', tier: 'collect',
     plinth: { kind: 'wood', base: '#4b2f1e', dark: '#1f120a', light: '#7d5439', seed: 3, wave: 42, density: 1 },
     metal: 'silver', plate: 'dark', border: 'rgba(0,0,0,0.35)', glow: WARM_GLOW },
-  { id: 'steel', name: 'ブラッシュドスチール', group: '金属', tier: 'free',
+  { id: 'steel', name: 'ブラッシュドスチール', group: '金属', tier: 'collect',
     plinth: { kind: 'brushed', base: '#5c6166', line: 0.5, bands: [[0, '#ffffff', 0.12], [30, '#ffffff', 0.02], [48, '#ffffff', 0.16], [62, '#000000', 0.1], [100, '#000000', 0.25]] },
     metal: 'chrome', plate: 'dark', border: 'rgba(0,0,0,0.35)', glow: NO_GLOW },
-  { id: 'oak', name: 'オーク', group: '木目', tier: 'pro',
+  { id: 'oak', name: 'オーク', group: '木目', tier: 'collect',
     plinth: { kind: 'wood', base: '#9a7044', dark: '#5a3c1e', light: '#c79d6a', seed: 21, wave: 30, density: 0.8 },
     metal: 'silver', plate: 'dark', border: 'rgba(0,0,0,0.35)', glow: NO_GLOW },
-  { id: 'maple', name: 'メープル', group: '木目', tier: 'pro',
+  { id: 'maple', name: 'メープル', group: '木目', tier: 'collect',
     plinth: { kind: 'wood', base: '#dcbc8e', dark: '#b38a58', light: '#f2dcb8', seed: 8, wave: 50, density: 1.3 },
     metal: 'chrome', plate: 'light', border: 'rgba(0,0,0,0.25)', glow: NO_GLOW },
-  { id: 'aluminum', name: 'アルミ', group: '金属', tier: 'pro',
+  { id: 'aluminum', name: 'アルミ', group: '金属', tier: 'collect',
     plinth: { kind: 'brushed', base: '#b4b9be', line: 0.35, bands: [[0, '#ffffff', 0.35], [35, '#ffffff', 0.05], [52, '#ffffff', 0.3], [70, '#000000', 0.08], [100, '#000000', 0.18]] },
     metal: 'chrome', plate: 'light', border: 'rgba(0,0,0,0.25)', glow: NO_GLOW },
-  { id: 'brass', name: '真鍮', group: '金属', tier: 'pro',
+  { id: 'brass', name: '真鍮', group: '金属', tier: 'collect',
     plinth: { kind: 'brushed', base: '#9a7430', line: 0.4, bands: [[0, '#fff3c4', 0.35], [30, '#ffffff', 0.02], [50, '#ffe7a0', 0.3], [68, '#000000', 0.12], [100, '#000000', 0.3]] },
     metal: 'gold', plate: 'brass', border: 'rgba(0,0,0,0.3)', glow: NO_GLOW },
-  { id: 'gunmetal', name: 'ガンメタル', group: '金属', tier: 'pro',
+  { id: 'gunmetal', name: 'ガンメタル', group: '金属', tier: 'collect',
     plinth: { kind: 'brushed', base: '#33373d', line: 0.45, bands: [[0, '#cfd8e3', 0.12], [40, '#ffffff', 0.02], [55, '#cfd8e3', 0.12], [100, '#000000', 0.3]] },
     metal: 'black', plate: 'dark', border: 'rgba(0,0,0,0.4)', glow: NO_GLOW },
-  { id: 'piano', name: 'ピアノブラック', group: '素材', tier: 'pro', plinth: { kind: 'piano' }, metal: 'chrome', plate: 'dark', border: 'rgba(255,255,255,0.12)', glow: NO_GLOW },
-  { id: 'marble', name: '大理石', group: '素材', tier: 'pro', plinth: { kind: 'marble' }, metal: 'gold', plate: 'light', border: 'rgba(0,0,0,0.2)', glow: NO_GLOW },
-  { id: 'terrazzo', name: 'テラゾー', group: '素材', tier: 'pro', plinth: { kind: 'terrazzo' }, metal: 'chrome', plate: 'light', border: 'rgba(0,0,0,0.2)', glow: NO_GLOW },
-  { id: 'concrete', name: 'コンクリート', group: '素材', tier: 'pro', plinth: { kind: 'concrete' }, metal: 'black', plate: 'dark', border: 'rgba(0,0,0,0.3)', glow: NO_GLOW },
-  { id: 'leather', name: 'レザー', group: '素材', tier: 'pro', plinth: { kind: 'leather' }, metal: 'gold', plate: 'dark', border: 'rgba(0,0,0,0.4)', glow: NO_GLOW },
-  { id: 'carbon', name: 'カーボン', group: '素材', tier: 'pro', plinth: { kind: 'carbon' }, metal: 'black', plate: 'dark', border: 'rgba(255,255,255,0.08)', glow: NO_GLOW },
-  { id: 'cork', name: 'コルク', group: '素材', tier: 'pro', plinth: { kind: 'cork' }, metal: 'black', plate: 'dark', border: 'rgba(0,0,0,0.3)', glow: NO_GLOW },
+  { id: 'piano', name: 'ピアノブラック', group: '素材', tier: 'collect', plinth: { kind: 'piano' }, metal: 'chrome', plate: 'dark', border: 'rgba(255,255,255,0.12)', glow: NO_GLOW },
+  { id: 'marble', name: '大理石', group: '素材', tier: 'collect', plinth: { kind: 'marble' }, metal: 'gold', plate: 'light', border: 'rgba(0,0,0,0.2)', glow: NO_GLOW },
+  { id: 'terrazzo', name: 'テラゾー', group: '素材', tier: 'collect', plinth: { kind: 'terrazzo' }, metal: 'chrome', plate: 'light', border: 'rgba(0,0,0,0.2)', glow: NO_GLOW },
+  { id: 'concrete', name: 'コンクリート', group: '素材', tier: 'collect', plinth: { kind: 'concrete' }, metal: 'black', plate: 'dark', border: 'rgba(0,0,0,0.3)', glow: NO_GLOW },
+  { id: 'leather', name: 'レザー', group: '素材', tier: 'collect', plinth: { kind: 'leather' }, metal: 'gold', plate: 'dark', border: 'rgba(0,0,0,0.4)', glow: NO_GLOW },
+  { id: 'carbon', name: 'カーボン', group: '素材', tier: 'collect', plinth: { kind: 'carbon' }, metal: 'black', plate: 'dark', border: 'rgba(255,255,255,0.08)', glow: NO_GLOW },
+  { id: 'cork', name: 'コルク', group: '素材', tier: 'collect', plinth: { kind: 'cork' }, metal: 'black', plate: 'dark', border: 'rgba(0,0,0,0.3)', glow: NO_GLOW },
 ]
 
 export const DEFAULT_DECK_THEME: DeckThemeId = 'classic'
@@ -147,16 +150,15 @@ export const DEFAULT_DECK_THEME: DeckThemeId = 'classic'
 const DEFAULT = DECK_THEMES.find(t => t.id === DEFAULT_DECK_THEME)!
 
 /**
- * いま選べるか。無料のもの＋パスポートのご褒美で完成させた有料の台（deckBuild.ts の unlockedDecks()）。
- * 購入の仕組みができたら、買ったものもここで足す
+ * いま選べるか。誰でも使える台＋手に入れた台（最初の1台とパスポートで完成させた台＝deckBuild.ts の unlockedDecks()）
  */
 export function isDeckThemeAvailable(t: DeckTheme, unlocked: readonly string[] = []): boolean {
-  return t.tier === 'free' || unlocked.includes(t.id)
+  return t.tier === 'fixed' || unlocked.includes(t.id)
 }
 
 /**
- * 保存された値を描くテーマに寄せる。知らない値・欠けた値・まだ選べない（有料の）テーマは既定で描く
- * （設定が壊れていても、有料のものが紛れ込んでも、ホームは必ず描ける）
+ * 保存された値を描くテーマに寄せる。知らない値・欠けた値・まだ手に入れていないテーマは既定で描く
+ * （設定が壊れていても、手に入れていないものが紛れ込んでも、ホームは必ず描ける）
  */
 export function deckTheme(id: unknown, unlocked: readonly string[] = []): DeckTheme {
   const t = DECK_THEMES.find(x => x.id === id)

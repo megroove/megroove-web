@@ -1,17 +1,16 @@
 import { useState } from 'react'
 import { DECK_THEMES, type DeckThemeId } from '../home/deckTheme'
 import DeckAssembly from '../home/DeckAssembly'
-import { Swatch } from '../home/DeckThemePicker'
-import { DECK_PARTS, PARTS_PER_DECK, buildProgress, type DeckBuild } from '../home/deckBuild'
+import { StarterPicker, Swatch } from '../home/DeckThemePicker'
+import { COLLECT_DECKS, DECK_PARTS, PARTS_PER_DECK, buildProgress, ownedDecks, remainingDecks, type DeckBuild } from '../home/deckBuild'
 
 // パスポートの「組み立て中のレコード台」（2026-12-14 ユーザー選択 案2）。
 // 小さな横並びのカードを全体の進捗のすぐ下に置き、タップで大きな画面（シート）を開く。
 // カードを小さくするのは、ジャケットまでのスクロールを増やさないため（未登録の豆を下へ移したのと同じ理由）。
 
-const PRO = DECK_THEMES.filter(t => t.tier === 'pro')
 const themeOf = (id: DeckThemeId) => DECK_THEMES.find(t => t.id === id)!
 // 組み立てを始める前の見本（設計図だけ）に使う台
-const BLUEPRINT = PRO[0]
+const BLUEPRINT = COLLECT_DECKS[0]
 
 function PartBars({ parts }: { parts: number }) {
   return (
@@ -25,7 +24,7 @@ function PartBars({ parts }: { parts: number }) {
 
 export function DeckBuildCard({ build, earned, onOpen }: { build: DeckBuild; earned: number; onOpen: () => void }) {
   const { spare, parts } = buildProgress(build, earned)
-  const allDone = build.done.length >= PRO.length
+  const allDone = remainingDecks(build).length === 0
   const target = build.target ? themeOf(build.target) : null
   return (
     <button type="button" onClick={onOpen}
@@ -45,7 +44,7 @@ export function DeckBuildCard({ build, earned, onOpen }: { build: DeckBuild; ear
             <PartBars parts={parts} />
             <p className="text-[11px] text-[#A8916F] leading-snug">
               次は<span className="text-[#F7EFE6] font-semibold">{DECK_PARTS[parts]}</span>
-              （あと{PARTS_PER_DECK - parts}か国）
+              （あと部品{PARTS_PER_DECK - parts}つ）
             </p>
           </>
         ) : (
@@ -54,7 +53,7 @@ export function DeckBuildCard({ build, earned, onOpen }: { build: DeckBuild; ear
             <p className="text-[11px] text-[#A8916F] leading-snug">
               {spare > 0
                 ? <>部品が<span className="text-[#F7EFE6] font-semibold">{spare}つ</span>届いています</>
-                : 'シングルで味わった国1つで、部品が1つ届きます'}
+                : 'シングルで味わった国で、部品が届きます'}
             </p>
           </>
         )}
@@ -64,7 +63,7 @@ export function DeckBuildCard({ build, earned, onOpen }: { build: DeckBuild; ear
   )
 }
 
-export function DeckBuildSheet({ build, earned, current, completed, onPickTarget, onUse, onClose }: {
+export function DeckBuildSheet({ build, earned, current, completed, onPickTarget, onChooseStarter, onUse, onClose }: {
   build: DeckBuild
   /** いま完成した台（シートの先頭で見せる） */
   completed?: DeckThemeId | null
@@ -72,14 +71,16 @@ export function DeckBuildSheet({ build, earned, current, completed, onPickTarget
   /** ホームでいま使っている台 */
   current: DeckThemeId
   onPickTarget: (id: DeckThemeId) => void
+  /** 最初の1台を決める（まだ選んでいない人だけ） */
+  onChooseStarter: (id: DeckThemeId) => void
   onUse: (id: DeckThemeId) => void
   onClose: () => void
 }) {
   const { spare, parts } = buildProgress(build, earned)
   const target = build.target ? themeOf(build.target) : null
   const [choosing, setChoosing] = useState(!target)
-  const choices = PRO.filter(t => !build.done.includes(t.id))
-  const done = build.done.map(themeOf)
+  const choices = remainingDecks(build).map(themeOf)
+  const owned = ownedDecks(build).map(themeOf)
 
   return (
     <div className="fixed inset-0 bg-black/70 flex items-end justify-center z-50" onClick={onClose}>
@@ -96,9 +97,17 @@ export function DeckBuildSheet({ build, earned, current, completed, onPickTarget
         <div>
           <h3 className="text-base font-semibold text-[#F7EFE6]">レコード台を組み立てる</h3>
           <p className="text-xs text-[#A8916F] mt-1 leading-relaxed">
-            シングルで味わった国が1つ増えるごとに、部品が1つ届きます。台座・プラッター・トーンアームの3つで完成し、ホームで使えるようになります。
+            シングルで味わった国が増えるごとに部品が届きます（ブロンズ・シルバー1つ、ゴールド2つ、プラチナ3つ）。台座・プラッター・トーンアームの3つで完成し、ホームで使えるようになります。
           </p>
         </div>
+
+        {!build.starter && choices.length > 0 && (
+          <div className="flex flex-col gap-2 rounded-xl border border-[#CE9C68]/60 p-3">
+            <p className="text-sm text-[#F7EFE6] font-medium">まず、好きな1台を選べます</p>
+            <p className="text-xs text-[#A8916F]">1台だけ、部品なしですぐに使えます（選び直しはできません）。</p>
+            <StarterPicker build={build} onChoose={onChooseStarter} />
+          </div>
+        )}
 
         {completed && (
           <div className="flex flex-col gap-3 rounded-xl border border-[#CE9C68] p-3">
@@ -130,7 +139,7 @@ export function DeckBuildSheet({ build, earned, current, completed, onPickTarget
             </div>
             <p className="text-xs text-[#A8916F]">
               <span className="text-[#F7EFE6] font-semibold">{target.name}</span>　あと
-              <span className="text-[#F7EFE6] font-semibold">{PARTS_PER_DECK - parts}か国</span>（シングルで味わう）で完成します
+              部品<span className="text-[#F7EFE6] font-semibold">{PARTS_PER_DECK - parts}つ</span>で完成します
             </p>
             <button type="button" onClick={() => setChoosing(true)}
               className="min-h-11 rounded-xl border border-[#3e3020] text-sm text-[#CE9C68] active:opacity-80">
@@ -154,12 +163,12 @@ export function DeckBuildSheet({ build, earned, current, completed, onPickTarget
           </div>
         )}
 
-        {done.length > 0 && (
+        {owned.length > 0 && (
           <div className="flex flex-col gap-2">
-            <p className="text-sm text-[#F7EFE6] font-medium">完成した台</p>
+            <p className="text-sm text-[#F7EFE6] font-medium">手に入れた台</p>
             <p className="text-xs text-[#A8916F]">選ぶとホームの台になります（設定の「レコード台」からも選べます）。</p>
             <div className="grid grid-cols-3 gap-3">
-              {done.map(t => (
+              {owned.map(t => (
                 <Swatch key={t.id} theme={t} available selected={t.id === current}
                   note={t.id === current ? '使用中' : 'ホームで使う'} onPick={() => onUse(t.id)} />
               ))}

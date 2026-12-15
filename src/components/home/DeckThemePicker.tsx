@@ -1,9 +1,10 @@
-import { useId } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { DECK_THEMES, isDeckThemeAvailable, METALS, type DeckTheme, type DeckThemeId } from './deckTheme'
 import DeckPlinth from './DeckPlinth'
+import { ownedDecks, remainingDecks, type DeckBuild } from './deckBuild'
 
 // 設定画面の「レコード台」。素材の見本を並べて選ぶ。
-// 有料のものは購入の仕組みができるまで「有料（準備中）」として見本だけ見せ、選べない（ユーザー選択 A 案）。
+// クラシックは誰でも使える。残り14台は「最初の1台」かパスポートの部品で手に入れる（手に入れるまでは見本だけ・選べない）。
 // 選択中は枠の色だけでなく、✓ と太字でも示す（§9 色だけで示さない）
 
 // 見本の盤の溝（レーベルの外〜縁）
@@ -14,7 +15,7 @@ for (let r = 9.5; r < 22; r += 0.55) {
 
 export function Swatch({ theme, selected, onPick, available = isDeckThemeAvailable(theme), note }: {
   theme: DeckTheme; selected: boolean; onPick: () => void
-  /** 選べるか（既定は無料のものだけ）。パスポートで完成させた台は呼ぶ側が true を渡す */
+  /** 選べるか（既定はクラシックだけ）。手に入れた台は呼ぶ側が true を渡す */
   available?: boolean
   /** 名前の下に添える一言（「完成」など） */
   note?: string
@@ -27,8 +28,8 @@ export function Swatch({ theme, selected, onPick, available = isDeckThemeAvailab
       onClick={available ? onPick : undefined}
       aria-pressed={available ? selected : undefined}
       aria-disabled={!available}
-      aria-label={available ? theme.name : `${theme.name}（有料・準備中）`}
-      className={`flex flex-col gap-1.5 text-left ${available ? 'active:opacity-80' : 'cursor-default'}`}
+      aria-label={available ? theme.name : `${theme.name}（パスポートで集める）`}
+      className={`w-full flex flex-col gap-1.5 text-left ${available ? 'active:opacity-80' : 'cursor-default'}`}
     >
       <span
         className={`relative block w-full aspect-[4/3] rounded-xl overflow-hidden border ${
@@ -86,27 +87,79 @@ export function Swatch({ theme, selected, onPick, available = isDeckThemeAvailab
   )
 }
 
-export default function DeckThemePicker({ value, onChange, unlocked = [] }: {
-  value: DeckThemeId; onChange: (id: DeckThemeId) => void
-  /** パスポートで完成させた有料の台（選べる） */
-  unlocked?: readonly string[]
+/**
+ * 最初の1台を選ぶ（集める14台から好きなものを1つ・選び直せない）。
+ * 見本をタップ→その下で「この台にする」を確かめてから決める（1回きりなので、うっかり決まらないように）
+ */
+export function StarterPicker({ build, onChoose, cols = 3 }: {
+  build: DeckBuild
+  onChoose: (id: DeckThemeId) => void
+  cols?: 3 | 4
 }) {
-  const free = DECK_THEMES.filter(t => t.tier === 'free')
-  const built = DECK_THEMES.filter(t => t.tier === 'pro' && unlocked.includes(t.id))
-  const pro = DECK_THEMES.filter(t => t.tier === 'pro' && !unlocked.includes(t.id))
+  const [pending, setPending] = useState<DeckThemeId | null>(null)
+  const choices = remainingDecks(build).map(id => DECK_THEMES.find(t => t.id === id)!)
+  const picked = pending ? DECK_THEMES.find(t => t.id === pending)! : null
+  // 確かめる欄は見本の下に出る。下のほうの台を選んだときに画面の外にならないよう、そこまで寄せる
+  const confirmRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (pending) confirmRef.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
+  }, [pending])
+  return (
+    <div className="flex flex-col gap-3">
+      <div className={`grid ${cols === 4 ? 'grid-cols-4 gap-2' : 'grid-cols-3 gap-3'}`}>
+        {choices.map(t => (
+          <Swatch key={t.id} theme={t} available selected={t.id === pending} onPick={() => setPending(t.id)} />
+        ))}
+      </div>
+      {picked && (
+        <div ref={confirmRef} className="flex flex-col gap-2 rounded-xl bg-[#3e3020] p-3">
+          <p className="text-xs text-[#F7EFE6] leading-relaxed">
+            「{picked.name}」を最初の1台にしますか？<span className="text-[#A8916F]">あとから選び直すことはできません。</span>
+          </p>
+          <div className="grid grid-cols-2 gap-2">
+            <button type="button" onClick={() => setPending(null)}
+              className="min-h-11 rounded-xl border border-[#5a4636] text-sm text-[#CE9C68] active:opacity-80">やめる</button>
+            <button type="button" onClick={() => { onChoose(picked.id); setPending(null) }}
+              className="min-h-11 rounded-xl bg-[#993C1D] text-sm text-[#F7EFE6] font-semibold active:opacity-80">この台にする</button>
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}
+
+export default function DeckThemePicker({ value, onChange, build, onChooseStarter }: {
+  value: DeckThemeId; onChange: (id: DeckThemeId) => void
+  /** パスポートの組み立て（最初の1台・完成した台） */
+  build: DeckBuild
+  onChooseStarter: (id: DeckThemeId) => void
+}) {
+  const fixed = DECK_THEMES.filter(t => t.tier === 'fixed')
+  const owned = ownedDecks(build).map(id => DECK_THEMES.find(t => t.id === id)!)
+  const rest = remainingDecks(build).map(id => DECK_THEMES.find(t => t.id === id)!)
   return (
     <div className="flex flex-col gap-4">
       <div className="grid grid-cols-3 gap-3">
-        {free.map(t => <Swatch key={t.id} theme={t} selected={t.id === value} onPick={() => onChange(t.id)} />)}
-        {built.map(t => <Swatch key={t.id} theme={t} selected={t.id === value} onPick={() => onChange(t.id)} available note="組み立てた台" />)}
+        {fixed.map(t => <Swatch key={t.id} theme={t} selected={t.id === value} onPick={() => onChange(t.id)} />)}
+        {owned.map(t => (
+          <Swatch key={t.id} theme={t} selected={t.id === value} onPick={() => onChange(t.id)} available
+            note={t.id === build.starter ? '最初の1台' : '組み立てた台'} />
+        ))}
       </div>
-      {pro.length > 0 && (
+      {!build.starter && (
+        <div className="flex flex-col gap-2 rounded-xl border border-[#CE9C68]/60 p-3">
+          <p className="text-sm text-[#F7EFE6] font-medium">好きな1台を選べます</p>
+          <p className="text-xs text-[#A8916F]">1台だけ、すぐに使えます（選び直しはできません）。ほかの台はパスポートで集めます。</p>
+          <StarterPicker build={build} onChoose={onChooseStarter} />
+        </div>
+      )}
+      {build.starter && rest.length > 0 && (
         <div className="flex flex-col gap-2">
           <p className="text-xs text-[#CE9C68]">
-            有料<span className="text-[#A8916F]"> — パスポートで国を集めると届く部品で組み立てられます（購入の仕組みは準備中）</span>
+            パスポートで集める<span className="text-[#A8916F]"> — シングルで味わった国で届く部品で組み立てられます（パスポートの「組み立て中のレコード台」から）</span>
           </p>
           <div className="grid grid-cols-3 gap-3 opacity-90">
-            {pro.map(t => <Swatch key={t.id} theme={t} selected={false} onPick={() => {}} />)}
+            {rest.map(t => <Swatch key={t.id} theme={t} selected={false} onPick={() => {}} />)}
           </div>
         </div>
       )}
