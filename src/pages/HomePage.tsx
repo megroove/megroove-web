@@ -73,7 +73,7 @@ export default function HomePage() {
   const showToast = useToast()
   const [showQuickSheet, setShowQuickSheet] = useState(false)
   // レコード箱と盤に乗っているレコード（既定は「前回と同じ」）。保存後に読み直しても選んだものを保つ
-  const [crate, setCrate] = useState<Crate>({ usual: [], recipes: [], past: [] })
+  const [crate, setCrate] = useState<Crate>(() => buildCrate([], [], []))
   const [recordKey, setRecordKey] = useState<string | undefined>()
   const [showCrate, setShowCrate] = useState(false)
   // 段階4の演出: 箱から選んだ直後（乗せる）／再生中（針を落とす→準備の画面へ）
@@ -445,7 +445,7 @@ export default function HomePage() {
   )
 
   // 盤に乗っているレコード。選んだものが箱から消えたら（削除など）「前回と同じ」に戻す
-  const allRecords = [...crate.usual, ...(crate.best ? [crate.best] : []), ...crate.recipes, ...crate.past]
+  const allRecords = [crate.fresh, ...crate.usual, ...(crate.best ? [crate.best] : []), ...crate.recipes, ...crate.past]
   const record = allRecords.find(r => r.key === recordKey) ?? crate.usual[0]
   const play = (p: CratePlay, enter?: 'disc') => navigate('/brew', { state: enter ? { ...p, enter } : p })
   // 再生: 針を落とし（約0.5秒）、回り始めた盤の中へ入って（最後の0.45秒）、約1.5秒で準備の画面へ。

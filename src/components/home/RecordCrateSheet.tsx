@@ -2,7 +2,7 @@ import RecordDisk from '../brew/RecordDisk'
 import { useEffect, useRef, useState } from 'react'
 import type { Crate, CrateRecord } from './crate'
 import { prefersReducedMotion } from '../motion'
-import { crateIsEmpty } from './crate'
+import { crateIsEmpty, isFreshRecord } from './crate'
 import { jacketColor } from '../library/jacketColor'
 
 // 「レコード箱」— 盤をタップすると開く。いつもの／ベストの一杯／レシピ／過去の名盤 からジャケットで選び、盤に乗せる。
@@ -25,7 +25,9 @@ function Jacket({ r, selected, pulling, onPick }: {
   r: CrateRecord; selected: boolean; pulling: boolean; onPick: () => void
 }) {
   const bean = r.preset.bean
-  const color = jacketColor(bean?.origin || bean?.name || r.title, bean?.roastLevel)
+  // 新しいレコードは、まだ何も印刷していない白いスリーブ
+  const fresh = isFreshRecord(r)
+  const color = fresh ? { bg: '#EDE3D6', text: '#2E2018' } : jacketColor(bean?.origin || bean?.name || r.title, bean?.roastLevel)
   return (
     <button
       type="button"
@@ -59,7 +61,10 @@ function Jacket({ r, selected, pulling, onPick }: {
         {r.photoUrl && (
           <img src={r.photoUrl} alt="" className="absolute inset-0 w-full h-full object-cover" />
         )}
-        <span className="absolute inset-x-0 bottom-0 p-2 bg-gradient-to-t from-black/70 to-transparent">
+        {fresh && (
+          <span aria-hidden className="absolute top-2 left-2 text-[10px] font-semibold tracking-[0.2em] text-[#993C1D]">NEW</span>
+        )}
+        <span className={`absolute inset-x-0 bottom-0 p-2 ${fresh ? '' : 'bg-gradient-to-t from-black/70 to-transparent'}`}>
           <span className="block text-[13px] font-semibold leading-tight line-clamp-2" style={{ color: color.text }}>
             {r.title}
           </span>
@@ -152,6 +157,8 @@ export default function RecordCrateSheet({ crate, selectedKey, onPick, onLibrary
           </div>
         ) : (
           <>
+            <Row title="新しいレコード" note="条件を入れて、はじめから" records={[crate.fresh]}
+              selectedKey={selectedKey} pullingKey={pullingKey} onPick={pick} />
             <Row title="いつもの" records={crate.usual} selectedKey={selectedKey} pullingKey={pullingKey} onPick={pick} />
             <Row title="ベストの一杯" note="いちばん星の高い一杯" records={crate.best ? [crate.best] : []}
               selectedKey={selectedKey} pullingKey={pullingKey} onPick={pick} />

@@ -28,6 +28,7 @@ import RecordDisk from '../components/brew/RecordDisk'
 import { calcPassport, newCountriesFor } from '../components/passport/passportStats'
 import { arrivedPart, earnedParts, loadDeckBuild, saveDeckBuild, settleBuild } from '../components/home/deckBuild'
 import { DECK_THEMES } from '../components/home/deckTheme'
+import { freshBaseBrew } from '../components/home/crate'
 import BrewingOverlay from '../components/brew/BrewingOverlay'
 import { useToast } from '../components/Toast'
 import OriginInput from '../components/OriginInput'
@@ -105,6 +106,8 @@ export default function BrewPage() {
   const fromBrewId = (location.state as { fromBrewId?: string } | null)?.fromBrewId
   // ホームのレコード箱でレシピを選んで「再生」したとき。豆・器具は前回（今の袋に付け替え）、値はレシピの既定
   const fromRecipeId = (location.state as { fromRecipeId?: string } | null)?.fromRecipeId
+  // ホームのレコード箱の「新しいレコード」。条件は空、習慣（器具・水・飲み方）だけ前回から（home/crate.ts の freshBaseBrew と揃える）
+  const fresh = (location.state as { fresh?: boolean } | null)?.fresh === true
   const isEditMode = Boolean(editBrewId)
 
   const showToast = useToast()
@@ -280,6 +283,14 @@ export default function BrewPage() {
             if (recipe.defaultTempC !== undefined) setTempC(recipe.defaultTempC)
             if (recipe.defaultEquipmentId) setEquipmentIds([recipe.defaultEquipmentId])
           }
+        } else if (!editBrewId && !fromBrewId && fresh) {
+          // 新しいレコード: 下書きも前回の条件も使わない。習慣だけ引き継ぐ
+          const base = freshBaseBrew(lastConditionBrew(brews))
+          setEquipmentIds(base.equipmentIds ?? [])
+          setDrinkStyle(base.drinkStyle ?? [])
+          setWater(base.water ?? '')
+          // 入力途中は通常どおり下書きに退避する
+          draftLoadedRef.current = true
         } else if (!editBrewId && !fromBrewId) {
           // 通常モード: 下書きがあれば最優先で復元、なければ最後の記録で初期値
           const draft = loadBrewDraft()
@@ -315,7 +326,7 @@ export default function BrewPage() {
         .catch(() => {})
     }
     // 通常の新規（素の /brew）は method を引き継がず常に pour_over のまま
-  }, [editBrewId, fromBrewId, fromRecipeId, fillFromBrew, applyDraft, showToast])
+  }, [editBrewId, fromBrewId, fromRecipeId, fresh, fillFromBrew, applyDraft, showToast])
 
   // 現在の入力を下書きスナップショットにまとめる
   const buildDraft = useCallback((): BrewDraft => ({
@@ -551,7 +562,7 @@ export default function BrewPage() {
           >
             <div>
               <p className="text-xs text-[#CE9C68] mb-1">レシピ</p>
-              <p className="text-[#F7EFE6]">{selectedRecipe ? selectedRecipe.name : '前回と同じ'}</p>
+              <p className="text-[#F7EFE6]">{selectedRecipe ? selectedRecipe.name : fresh ? 'レシピを使わない' : '前回と同じ'}</p>
             </div>
             <span className="text-[#6b5a4a] text-sm">変更 →</span>
           </button>

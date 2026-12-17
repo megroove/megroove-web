@@ -9,7 +9,10 @@ import type { QuickPreset } from '../brew/QuickBrewSheet'
 // 箱の中身はすべて**条件を持つ一杯**だけ。感想だけの記録は条件が空なので入れない（§5 lastConditionBrew と同じ理由）。
 // 豆は必ず `currentBagId()` で今の袋に付け替える（§5 リピート購入。付け替えないと飲み切った袋に残量が積まれる）。
 
-export type CratePlay = { fromBrewId: string } | { fromRecipeId: string }
+export type CratePlay = { fromBrewId: string } | { fromRecipeId: string } | { fresh: true }
+
+/** 箱の先頭の「新しいレコード」（2026-12-17 ユーザー要望）。過去の条件を持たない、まっさらな一杯 */
+export const FRESH_KEY = 'fresh'
 
 export interface CrateRecord {
   /** 箱の中で一意 */
@@ -30,6 +33,8 @@ export interface CrateRecord {
 }
 
 export interface Crate {
+  /** 新しいレコード＝条件は空、習慣（器具・水・飲み方）だけ前回から。箱が空でも作る（空の箱では出さない） */
+  fresh: CrateRecord
   /** 前回と同じ＋よく使うレシピ上位2（いつもの一杯と同じ並び）。先頭が既定で盤に乗る */
   usual: CrateRecord[]
   /** 生涯ベストの一杯（★4以上があるときだけ） */
@@ -92,6 +97,29 @@ export function recipeBaseBrew(recipe: Recipe, last: Brew | undefined): Brew {
   }
 }
 
+/**
+ * 新しいレコードの元。豆・レシピ・挽き目・時間・注湯は空（粉量・湯量・湯温は記録画面の初期値）、
+ * 習慣の器具・水・飲み方だけ前回から（2026-12-17 ユーザー選択）。/brew の fresh と同じ組み立てにする
+ */
+export function freshBaseBrew(last: Brew | undefined): Brew {
+  const now = new Date().toISOString()
+  return {
+    id: FRESH_KEY,
+    createdAt: now,
+    brewedAt: now,
+    method: 'pour_over',
+    equipmentIds: last ? getBrewEquipmentIds(last) : [],
+    drinkStyle: last?.drinkStyle,
+    water: last?.water,
+    flavors: [],
+    cupping: {},
+  }
+}
+
+export function isFreshRecord(r: Pick<CrateRecord, 'play'> | undefined): boolean {
+  return !!r && 'fresh' in r.play
+}
+
 export function buildCrate(allBrews: Brew[], recipes: Recipe[], beans: Bean[]): Crate {
   const brews = allBrews.filter(b => !isTastingOnly(b))
 
@@ -127,7 +155,17 @@ export function buildCrate(allBrews: Brew[], recipes: Recipe[], beans: Bean[]): 
       return fromBrew(`past:${b.id}`, beanLabel(bean, b), b, beans)
     })
 
-  return { usual, best, recipes: recipeRecords, past }
+  const fresh: CrateRecord = {
+    key: FRESH_KEY,
+    title: '新しい一杯',
+    subtitle: 'まっさらな条件から',
+    beanName: '',
+    amounts: '',
+    preset: { id: FRESH_KEY, name: '新しい一杯', brew: freshBaseBrew(last) },
+    play: { fresh: true },
+  }
+
+  return { fresh, usual, best, recipes: recipeRecords, past }
 }
 
 /** 箱に1枚でもレコードがあるか */

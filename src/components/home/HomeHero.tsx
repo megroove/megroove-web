@@ -2,7 +2,7 @@ import HomeTurntable from './HomeTurntable'
 import { deckTheme } from './deckTheme'
 import { unlockedDecks } from './deckBuild'
 import { loadSettings } from '../../db'
-import type { CrateRecord } from './crate'
+import { isFreshRecord, type CrateRecord } from './crate'
 import { CafeIcon, CupIcon, GearIcon, PlayIcon } from '../icons'
 
 interface Props {
@@ -80,7 +80,8 @@ export default function HomeHero({
         />
 
         {record ? (
-          <div className="grid grid-cols-2 gap-3">
+          // 新しいレコードは条件が無いので「すぐ記録」を出さない（再生が全幅）
+          <div className={`grid gap-3 ${isFreshRecord(record) ? 'grid-cols-1' : 'grid-cols-2'}`}>
             <button
               type="button"
               onClick={onPlay}
@@ -90,16 +91,16 @@ export default function HomeHero({
                 <PlayIcon size={15} />
                 <span className="text-sm font-semibold">再生</span>
               </span>
-              <span className="text-[11px] text-[#F7EFE6]/75">淹れ方まで記録</span>
+              <span className="text-[11px] text-[#F7EFE6]/75">{isFreshRecord(record) ? 'まっさらな条件から記録' : '淹れ方まで記録'}</span>
             </button>
-            <button
+            {!isFreshRecord(record) && <button
               type="button"
               onClick={onQuick}
               className="bg-[#4a3828] text-[#F7EFE6] rounded-2xl py-3 min-h-11 flex flex-col items-center justify-center gap-0.5 active:opacity-80"
             >
               <span className="text-sm font-semibold">すぐ記録</span>
               <span className="text-[11px] text-[#F7EFE6]/75">この条件のまま</span>
-            </button>
+            </button>}
           </div>
         ) : (
           <button

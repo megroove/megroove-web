@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Bean, Brew, Recipe } from '../../db'
-import { buildCrate, crateIsEmpty, PAST_LIMIT } from './crate'
+import { buildCrate, crateIsEmpty, freshBaseBrew, isFreshRecord, PAST_LIMIT } from './crate'
 
 const bean = (id: string, extra: Partial<Bean> = {}): Bean => ({
   id, name: id, origin: 'エチオピア', roastLevel: 'light', createdAt: '2026-01-01T00:00:00.000Z', ...extra,
@@ -92,5 +92,25 @@ describe('buildCrate', () => {
     expect(c.recipes.map(r => r.play)).toEqual([
       { fromRecipeId: 'c' }, { fromRecipeId: 'b' }, { fromRecipeId: 'a' }, { fromRecipeId: 'z' },
     ])
+  })
+})
+
+describe('新しいレコード', () => {
+  it('条件は空、習慣（器具・水・飲み方）だけ前回から。感想だけの記録は前回にしない', () => {
+    const c = buildCrate([
+      brew(1, { equipmentIds: ['e1'], water: '軟水', drinkStyle: ['black'], recipeId: 'r1' }),
+      brew(2, { entry: 'tasting', doseG: undefined, water: '水道水' }),
+    ], [], beans)
+    const b = c.fresh.preset.brew
+    expect(isFreshRecord(c.fresh)).toBe(true)
+    expect(c.fresh.play).toEqual({ fresh: true })
+    expect([b.beanId, b.recipeId, b.doseG, b.waterG, b.grindSize, b.tempC, b.totalTimeSec, b.rating]).toEqual(Array(8).fill(undefined))
+    expect([b.equipmentIds, b.water, b.drinkStyle]).toEqual([['e1'], '軟水', ['black']])
+  })
+  it('記録が無くても作れ、空の箱の判定には数えない', () => {
+    const c = buildCrate([], [], [])
+    expect(crateIsEmpty(c)).toBe(true)
+    expect(freshBaseBrew(undefined).equipmentIds).toEqual([])
+    expect(isFreshRecord(c.usual[0])).toBe(false)
   })
 })
